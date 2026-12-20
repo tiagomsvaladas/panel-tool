@@ -12,3 +12,4 @@ egui = "0.38.1"
 faer = "0.24.4"
 faer-ext = { version = "0.8.0", features = ["ndarray"] }
 ndarray = "0.17.2"
+thiserror = "2.0.21"

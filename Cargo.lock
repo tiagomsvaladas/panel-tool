@@ -2883,6 +2883,7 @@ dependencies = [
  "faer",
  "faer-ext",
  "ndarray",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
