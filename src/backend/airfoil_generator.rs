@@ -3,6 +3,7 @@ use crate::backend::structs::airfoil::{Airfoil, AirfoilError};
 use std::f64::consts::PI;
 use std::hint::cold_path;
 use thiserror::Error;
+use crate::backend::structs::point::Point;
 
 #[derive(Debug, Error)]
 pub enum AirfoilGenerationError {
@@ -38,13 +39,11 @@ impl AirfoilGenerator {
         if num_points < 2 {return Err(AirfoilGenerationError::InvalidNumberOfPoints(num_points)); }
 
         // Final points
-        let mut xs = Vec::with_capacity(num_points);
-        let mut ys = Vec::with_capacity(num_points);
+        let mut pts : Vec<Point> = Vec::with_capacity(num_points);
 
         // It is cheaper to write directly to the pointers since the whole vector will be occupied
         // and every value will be set.
-        let xs_ptr: *mut f64 = xs.as_mut_ptr();
-        let ys_ptr: *mut f64 = ys.as_mut_ptr();
+        let ptr: *mut Point = pts.as_mut_ptr();
 
         // Pre-calculate shared constants
         let c1 = if p != 0.0 {m / (p * p)} else {cold_path(); 0.0};
@@ -80,18 +79,14 @@ impl AirfoilGenerator {
 
             // Override the uninitialized memory
             unsafe {
-                *xs_ptr.add(i) = xc - yt * sin_t;
-                *ys_ptr.add(i) = yc + yt * cos_t;
+                *ptr.add(i) = Point::new(xc - yt * sin_t, yc + yt * cos_t);
             }
         }
 
         // After the values are initialized, set the length
-        unsafe {
-            xs.set_len(num_points);
-            ys.set_len(num_points);
-        }
+        unsafe { pts.set_len(num_points);  }
 
-        Ok(Airfoil::new(xs.into_boxed_slice(), ys.into_boxed_slice())?)
+        Ok(Airfoil::new(pts.into_boxed_slice())?)
     }
 
     fn naca_to_mpt(code : u16) -> (f64, f64, f64) {
