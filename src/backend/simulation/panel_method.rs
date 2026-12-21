@@ -138,9 +138,10 @@ mod panel_method_helpers {
     }
 }
 
-struct PanelMethodSolver;
+pub struct PanelMethodSolver;
 
 impl PanelMethodSolver {
+    #[must_use]
     pub fn solve(pts: &[Vector2], alpha: f64) -> Box<[f64]> {
         let v_inf = Vector2::new(alpha.cos(), alpha.sin());
 
