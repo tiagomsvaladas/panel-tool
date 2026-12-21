@@ -1,4 +1,7 @@
+use egui_plot::{PlotPoint, PlotPoints, Polygon};
 use crate::backend::application::Application;
+use crate::backend::structs::airfoil::Airfoil;
+use crate::backend::structs::point::Point;
 
 pub struct EguiApplication {
     app : Application,
@@ -27,10 +30,28 @@ impl EguiApplication {
         Self::default()
     }
 
+    /// Takes a result, and if it's an error, set the message.
     pub fn catch_error(&mut self, result : anyhow::Result<()>) {
         if let Err(err) = result {
             self.last_error_message = Some(format!("{}", err));
         }
+    }
+
+    /// Auxiliary function for zero cost conversion from Point to PlotPoints.
+    fn points_to_plot_points(points: &[Point]) -> PlotPoints<'_> {
+        // Ensure memory layout matches at compile time
+        const _: () = assert!(size_of::<Point>() == size_of::<PlotPoint>());
+        const _: () = assert!(align_of::<Point>() == align_of::<PlotPoint>());
+
+        // Conversion with assured safety
+        let pts = unsafe {
+            std::slice::from_raw_parts(
+                points.as_ptr() as *const PlotPoint,
+                points.len(),
+            )
+        };
+
+        PlotPoints::Borrowed(pts)
     }
 }
 
@@ -38,9 +59,25 @@ impl eframe::App for EguiApplication {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         egui::CentralPanel::default().show(ui, |ui| {
             ui.columns(2, |cols| {
+                // Airfoil plot
                 egui_plot::Plot::new("airfoil")
-                    .data_aspect(1.0)
-                    .show(&mut cols[0], |_| {});
+                    .data_aspect(1.0) // axis equal
+                    .show(&mut cols[0], |ui| {
+                        // Point slice
+                        let pts = self.app.get_curr_airfoil_points();
+
+                        // PlotPoint slice
+                        let plot_pts = Self::points_to_plot_points(pts);
+
+                        // Airfoil polygon
+                        let polygon = Polygon::new("Airfoil", plot_pts)
+                            .width(2.0)
+                            .fill_color(egui::Color32::from_rgb(100, 150, 250))
+                            .highlight(true);
+
+                        // Draw
+                        ui.polygon(polygon);
+                    });
 
                 // Add control panel for parameters
                 cols[1].heading("Airfoil parameters");
@@ -48,8 +85,11 @@ impl eframe::App for EguiApplication {
                 cols[1].columns(2, |cols| {
                     cols[0].label("4-Digit NACA code:");
 
+                    // Formatter to have always 4 digits
                     cols[1].add(
-                        egui::DragValue::new(&mut self.naca_code).range(0..=9999)
+                        egui::DragValue::new(&mut self.naca_code)
+                            .range(0..=9999)
+                            .custom_formatter(|n, _| format!("{:04}", n as i64))
                     );
                 });
 
@@ -58,10 +98,12 @@ impl eframe::App for EguiApplication {
 
                     cols[1].add(
                         egui::DragValue::new(&mut self.num_points)
+                            .range(Airfoil::MIN_POINTS..=usize::MAX)
                     );
                 });
 
                 cols[1].columns(2, |cols| {
+                    // Drop the airfoil (application call)
                     if cols[0].button("Clear").clicked() {
                         self.app.clear_airfoil();
                     }

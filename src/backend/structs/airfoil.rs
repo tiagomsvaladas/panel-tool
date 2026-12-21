@@ -23,6 +23,8 @@ pub enum AirfoilError {
 }
 
 impl Airfoil {
+    pub const MIN_POINTS : usize = 3;
+    
     /// Create an Airfoil, taking either already owned data or cloning it.
     pub fn new(
         pts: impl Into<Box<[Point]>> + AsRef<[Point]>,
@@ -30,19 +32,27 @@ impl Airfoil {
         let pts_ref = pts.as_ref();
 
         // Empty array
-        if pts_ref.len() < 2 {
+        if pts_ref.len() < Self::MIN_POINTS {
             cold_path();
             return Err(AirfoilError::NotEnoughPoints);
         }
-        
-        if pts_ref.first().unwrap().squared_distance(pts_ref.last().unwrap()) > 1e-6 {
+
+        // These unwraps are safe because of the length check
+        let fst = pts_ref.first().unwrap();
+        let lst = pts_ref.last().unwrap();
+
+        if fst.squared_distance(lst) > 1e-6 {
             return Err(AirfoilError::UnclosedTrailingEdge)
         }
 
         Ok(Self { pts: pts.into() })
     }
 
+    /// Return the number of boundary points.
     pub fn num_points(&self) -> usize {
         self.pts.len()
     }
+
+    /// Return immutable slice to the points.
+    pub fn points(&self) -> &[Point] { &self.pts }
 }

@@ -1,5 +1,6 @@
 use crate::backend::airfoil_generator::AirfoilGenerator;
 use crate::backend::state::State;
+use crate::backend::structs::point::Point;
 
 #[derive(Debug, Default)]
 pub struct Application {
@@ -20,5 +21,15 @@ impl Application {
     /// Drops the stored airfoil in state.
     pub fn clear_airfoil(&mut self) {
         self.state.current_airfoil = None;
+    }
+
+    /// Returns a mutable slice for the current airfoil, if there is one, else, returns an empty
+    /// slice.
+    pub fn get_curr_airfoil_points(&self) -> &[Point] {
+        self.state
+            .current_airfoil
+            .as_ref()
+            .map(|airfoil| airfoil.points())
+            .unwrap_or(&[])
     }
 }

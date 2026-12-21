@@ -19,9 +19,6 @@ pub enum AirfoilGenerationError {
     #[error("Invalid NACA code: {0}.")]
     InvalidNACACode(u16),
 
-    #[error("Invalid number of points (must be n > 2): {0}.")]
-    InvalidNumberOfPoints(usize),
-
     #[error("Failed to meet airfoil invariants: {0}.")]
     FailedInvariants(#[from] AirfoilError),
 }
@@ -36,7 +33,7 @@ impl AirfoilGenerator {
         if m < 0.0 || !m.is_finite() { return Err(AirfoilGenerationError::InvalidMaxCamber(m)); }
         if t < 0.0 || !t.is_finite() { return Err(AirfoilGenerationError::InvalidThickness(t)); }
         if m > 0.0 && (p == 0.0 || p == 1.0) || !p.is_finite() { return Err(AirfoilGenerationError::InvalidMaxCamberPos(p)); }
-        if num_points < 2 {return Err(AirfoilGenerationError::InvalidNumberOfPoints(num_points)); }
+        if num_points < Airfoil::MIN_POINTS { AirfoilGenerationError::FailedInvariants(AirfoilError::NotEnoughPoints); }
 
         // Final points
         let mut pts : Vec<Point> = Vec::with_capacity(num_points);
@@ -70,7 +67,6 @@ impl AirfoilGenerator {
 
             // Instead of using ycd.atan() and computing sines and cosines,
             // do it manually which is faster.
-
             // cos(atan(x)) = 1/sqrt(1 + x*x)
             // sin(atan(x)) = x/sqrt(1 + x*x)
             let den = 1.0 / (1.0 + ycd * ycd).sqrt();
