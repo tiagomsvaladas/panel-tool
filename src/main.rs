@@ -32,7 +32,7 @@ fn main() {
             .start(
                 canvas,
                 eframe::WebOptions::default(),
-                Box::new(|cc| Ok(Box::new(Application::new(cc)))),
+                Box::new(|cc| Ok(Box::new(EguiApplication::new(cc)))),
             )
             .await
             .expect("Failed to start eframe");
