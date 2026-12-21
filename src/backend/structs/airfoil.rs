@@ -1,6 +1,6 @@
+use crate::backend::structs::airfoil::AirfoilError::{DifferentLengthArrays, UnclosedLoop, ZeroSizedArrays};
 use std::hint::cold_path;
 use thiserror::Error;
-use crate::structs::airfoil::AirfoilError::{DifferentLengthArrays, UnclosedLoop, ZeroSizedArrays};
 
 /// TODO: have some form of cord length, for now, normalized airfoils are assumed
 /// (maybe just support normalized airfoils, though invariants need be check)

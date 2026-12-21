@@ -1,8 +1,8 @@
+use crate::backend::airfoil_generator::AirfoilGenerationError::InvalidNACACode;
+use crate::backend::structs::airfoil::{Airfoil, AirfoilError};
 use std::f64::consts::PI;
 use std::hint::cold_path;
 use thiserror::Error;
-use crate::airfoil_generator::AirfoilGenerationError::InvalidNACACode;
-use crate::structs::airfoil::{Airfoil, AirfoilError};
 
 #[derive(Debug, Error)]
 pub enum AirfoilGenerationError {
