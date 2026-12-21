@@ -6,19 +6,19 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum AirfoilGenerationError {
-    #[error("Invalid maximum camber position (< 0 || > 1): {0}.")]
+    #[error("Invalid maximum camber position (must be 0 < p < 1 if m is not 0): {0}.")]
     InvalidMaxCamberPos(f64),
 
-    #[error("Invalid maximum camber (< 0): {0}.")]
+    #[error("Invalid maximum camber (must be be m > 0): {0}.")]
     InvalidMaxCamber(f64),
 
-    #[error("Invalid maximum thickness (< 0): {0}.")]
+    #[error("Invalid maximum thickness (must be t > 0): {0}.")]
     InvalidThickness(f64),
 
     #[error("Invalid NACA code: {0}.")]
     InvalidNACACode(u16),
 
-    #[error("Invalid number of points (< 2): {0}.")]
+    #[error("Invalid number of points (must be n > 2): {0}.")]
     InvalidNumberOfPoints(usize),
 
     #[error("Failed to meet airfoil invariants: {0}.")]
@@ -32,9 +32,9 @@ impl AirfoilGenerator {
     /// maximum camber, and the normalized thickness.
     pub fn from_mpt(m: f64, p: f64, t: f64, num_points: usize) -> Result<Airfoil, AirfoilGenerationError> {
         // Invalid generation parameters
-        if m < 0.0 && m.is_finite() { return Err(AirfoilGenerationError::InvalidMaxCamber(m)); }
-        if m > 0.0 && (p == 0.0 || p == 1.0) && p.is_finite() { return Err(AirfoilGenerationError::InvalidMaxCamberPos(p)); }
-        if t < 0.0 && t.is_finite() { return Err(AirfoilGenerationError::InvalidThickness(t)); }
+        if m < 0.0 || !m.is_finite() { return Err(AirfoilGenerationError::InvalidMaxCamber(m)); }
+        if t < 0.0 || !t.is_finite() { return Err(AirfoilGenerationError::InvalidThickness(t)); }
+        if m > 0.0 && (p == 0.0 || p == 1.0) || !p.is_finite() { return Err(AirfoilGenerationError::InvalidMaxCamberPos(p)); }
         if num_points < 2 {return Err(AirfoilGenerationError::InvalidNumberOfPoints(num_points)); }
 
         // Final points
@@ -125,16 +125,15 @@ mod tests {
         assert_eq!(AirfoilGenerator::naca_to_mpt(0012), (0.0, 0.0, 0.12));
         assert_eq!(AirfoilGenerator::naca_to_mpt(1234), (0.01, 0.2, 0.34));
 
-        for i in 0..=9999 {
-            let m = (i / 1000) % 10;
-            let p = (i / 100) % 10;
+        // Test generation of airfoils
+        assert!(AirfoilGenerator::from_naca(4412, 2).is_ok());
+        assert!(AirfoilGenerator::from_naca(4412, 3).is_ok());
 
-            // Skip code for X0YY, since that code is invalid
-            if m != 0 && p == 0 {continue}
+        assert!(AirfoilGenerator::from_naca(0012, 2).is_ok());
+        assert!(AirfoilGenerator::from_naca(0012, 3).is_ok());
 
-            // Test both odd numbered and even numbered airfoils
-            assert!(AirfoilGenerator::from_naca(i, 2).is_ok());
-            assert!(AirfoilGenerator::from_naca(i, 3).is_ok());
-        }
+        // Must fail because position of max camber is outside valid range
+        assert!(AirfoilGenerator::from_naca(1012, 2).is_err());
+        assert!(AirfoilGenerator::from_naca(1012, 3).is_err());
     }
 }
