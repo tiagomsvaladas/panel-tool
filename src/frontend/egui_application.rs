@@ -8,8 +8,13 @@ pub struct EguiApplication {
 
     last_error_message: Option<String>,
 
+    // Airfoil
     naca_code : u16,
     num_points : usize,
+
+    // Freestream
+    speed : f64,
+    angle_of_attack : f64, // degrees
 }
 
 impl Default for EguiApplication {
@@ -18,12 +23,15 @@ impl Default for EguiApplication {
             app : Application::default(),
             last_error_message : None,
 
+
             naca_code : 4412,
             num_points : 100,
+
+            speed : 5.0,
+            angle_of_attack : 3.0,
         }
     }
 }
-
 
 impl EguiApplication {
     pub fn new(_cc: &eframe::CreationContext<'_>) -> Self {
@@ -78,7 +86,7 @@ impl eframe::App for EguiApplication {
                         ui.polygon(polygon);
                     });
 
-                // Add control panel for parameters
+                // Control panel for airfoil parameters
                 cols[1].heading("Airfoil parameters");
 
                 cols[1].columns(2, |cols| {
@@ -93,7 +101,7 @@ impl eframe::App for EguiApplication {
                 });
 
                 cols[1].columns(2, |cols| {
-                    cols[0].label("Number of points: ");
+                    cols[0].label("Number of points:");
 
                     cols[1].add(
                         egui::DragValue::new(&mut self.num_points)
@@ -108,16 +116,34 @@ impl eframe::App for EguiApplication {
                     }
 
                     // Generate button (application call)
-                    if cols[1].button("Generate airfoil").clicked() {
+                    if cols[1].button("Generate").clicked() {
                         let res = self.app.airfoil_from_naca_code(self.naca_code.into(), self.num_points.into());
 
                         self.catch_error(res);
                     }
                 });
 
+                cols[1].separator();
+                // Control panel for freestream
+                cols[1].heading("Freestream parameters");
 
+                cols[1].columns(2, |cols| {
+                    cols[0].label("Speed:");
 
+                    cols[1].add(
+                        egui::DragValue::new(&mut self.speed)
+                            .range(0.0..=f64::MAX)
+                    );
+                });
 
+                cols[1].columns(2, |cols| {
+                    cols[0].label("Angle of attack (deg):");
+
+                    cols[1].add(
+                        egui::DragValue::new(&mut self.angle_of_attack)
+                            .range(0.0..=360.0)
+                    );
+                });
 
                 cols[1].separator();
 
