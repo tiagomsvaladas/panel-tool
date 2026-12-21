@@ -71,9 +71,8 @@ impl eframe::App for EguiApplication {
 
                         // Airfoil polygon
                         let polygon = Polygon::new("Airfoil", plot_pts)
-                            .width(2.0)
-                            .fill_color(egui::Color32::from_rgb(100, 150, 250))
-                            .highlight(true);
+                            .width(0.0)
+                            .fill_color(egui::Color32::from_rgb(100, 150, 250));
 
                         // Draw
                         ui.polygon(polygon);
