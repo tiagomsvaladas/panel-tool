@@ -4,4 +4,3 @@ use crate::backend::structs::airfoil::Airfoil;
 pub struct State {
     pub(super) current_airfoil: Option<Airfoil>,
 }
-

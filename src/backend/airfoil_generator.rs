@@ -1,9 +1,9 @@
 use crate::backend::airfoil_generator::AirfoilGenerationError::InvalidNACACode;
 use crate::backend::structs::airfoil::{Airfoil, AirfoilError};
+use crate::backend::structs::vector2::Vector2;
 use std::f64::consts::PI;
 use std::hint::cold_path;
 use thiserror::Error;
-use crate::backend::structs::vector2::Vector2;
 
 #[derive(Debug, Error)]
 pub enum AirfoilGenerationError {
@@ -28,23 +28,46 @@ pub struct AirfoilGenerator;
 impl AirfoilGenerator {
     /// Generates a normalized airfoil from the normalized maximum camber, normalized position of the
     /// maximum camber, and the normalized thickness.
-    pub fn from_mpt(m: f64, p: f64, t: f64, num_points: usize) -> Result<Airfoil, AirfoilGenerationError> {
+    pub fn from_mpt(
+        m: f64,
+        p: f64,
+        t: f64,
+        num_points: usize,
+    ) -> Result<Airfoil, AirfoilGenerationError> {
         // Invalid generation parameters
-        if m < 0.0 || !m.is_finite() { return Err(AirfoilGenerationError::InvalidMaxCamber(m)); }
-        if t < 0.0 || !t.is_finite() { return Err(AirfoilGenerationError::InvalidThickness(t)); }
-        if m > 0.0 && (p == 0.0 || p == 1.0) || !p.is_finite() { return Err(AirfoilGenerationError::InvalidMaxCamberPos(p)); }
-        if num_points < Airfoil::MIN_POINTS { AirfoilGenerationError::FailedInvariants(AirfoilError::NotEnoughPoints); }
+        if m < 0.0 || !m.is_finite() {
+            return Err(AirfoilGenerationError::InvalidMaxCamber(m));
+        }
+        if t < 0.0 || !t.is_finite() {
+            return Err(AirfoilGenerationError::InvalidThickness(t));
+        }
+        if m > 0.0 && (p == 0.0 || p == 1.0) || !p.is_finite() {
+            return Err(AirfoilGenerationError::InvalidMaxCamberPos(p));
+        }
+        if num_points < Airfoil::MIN_POINTS {
+            AirfoilGenerationError::FailedInvariants(AirfoilError::NotEnoughPoints);
+        }
 
         // Final points
-        let mut pts : Vec<Vector2> = Vec::with_capacity(num_points);
+        let mut pts: Vec<Vector2> = Vec::with_capacity(num_points);
 
         // It is cheaper to write directly to the pointers since the whole vector will be occupied
         // and every value will be set.
         let ptr: *mut Vector2 = pts.as_mut_ptr();
 
         // Pre-calculate shared constants
-        let c1 = if p != 0.0 {m / (p * p)} else {cold_path(); 0.0};
-        let c2 = if p != 1.0 {m / ((1.0 - p) * (1.0 - p))} else {cold_path(); 0.0};
+        let c1 = if p != 0.0 {
+            m / (p * p)
+        } else {
+            cold_path();
+            0.0
+        };
+        let c2 = if p != 1.0 {
+            m / ((1.0 - p) * (1.0 - p))
+        } else {
+            cold_path();
+            0.0
+        };
 
         // beta difference
         let step = 2.0 * PI / (num_points - 1) as f64;
@@ -58,12 +81,21 @@ impl AirfoilGenerator {
 
             // Camber y value and corresponding derivative,
             // which depend on if the value is before or after the maximum camber
-            let yc = if xc < p {c1 * (2.0 * p * xc - xc * xc)} else {c2 * (1.0 - 2.0 * p + 2.0 * p * xc - xc * xc)};
-            let ycd = if xc < p {2.0 * c1 * (p - xc)} else {2.0 * c2 * (p - xc)};
+            let yc = if xc < p {
+                c1 * (2.0 * p * xc - xc * xc)
+            } else {
+                c2 * (1.0 - 2.0 * p + 2.0 * p * xc - xc * xc)
+            };
+            let ycd = if xc < p {
+                2.0 * c1 * (p - xc)
+            } else {
+                2.0 * c2 * (p - xc)
+            };
 
             // Thickness distribution, lower and upper surfaces have flipped thickness
-            let yt = (if beta <= PI { 1.0 } else { -1.0 }) *
-                t * (1.4845 * xc.sqrt() + xc * (-0.63 + xc * (-1.758 + xc * (1.4215 - 0.518 * xc))));
+            let yt = (if beta <= PI { 1.0 } else { -1.0 })
+                * t
+                * (1.4845 * xc.sqrt() + xc * (-0.63 + xc * (-1.758 + xc * (1.4215 - 0.518 * xc))));
 
             // Instead of using ycd.atan() and computing sines and cosines,
             // do it manually which is faster.
@@ -80,12 +112,14 @@ impl AirfoilGenerator {
         }
 
         // After the values are initialized, set the length
-        unsafe { pts.set_len(num_points);  }
+        unsafe {
+            pts.set_len(num_points);
+        }
 
         Ok(Airfoil::new(pts.into_boxed_slice())?)
     }
 
-    fn naca_to_mpt(code : u16) -> (f64, f64, f64) {
+    fn naca_to_mpt(code: u16) -> (f64, f64, f64) {
         // Divide by power of ten to move the wanted digit to the ones position
         // Modulo 10 to isolate the digit
         // Convert to float and apply the factor to convert digit to value
@@ -97,8 +131,10 @@ impl AirfoilGenerator {
     }
 
     /// Generates a normalized airfoil from the respective NACA code.
-    pub fn from_naca(code : u16, num_points : usize) -> Result<Airfoil, AirfoilGenerationError> {
-        if code > 9999 {return Err(InvalidNACACode(code)); }
+    pub fn from_naca(code: u16, num_points: usize) -> Result<Airfoil, AirfoilGenerationError> {
+        if code > 9999 {
+            return Err(InvalidNACACode(code));
+        }
 
         let (m, p, t) = Self::naca_to_mpt(code);
 

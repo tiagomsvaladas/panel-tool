@@ -4,13 +4,13 @@ use crate::backend::structs::vector2::Vector2;
 
 #[derive(Debug, Default)]
 pub struct Application {
-    state : State
+    state: State,
 }
 
 impl Application {
     /// Calls the generator service to generate an airfoil with the desired parameters
     /// and, if successful, stores it in state, else, propagate error.
-    pub fn airfoil_from_naca_code(&mut self, code : u16, num_points : usize) -> anyhow::Result<()> {
+    pub fn airfoil_from_naca_code(&mut self, code: u16, num_points: usize) -> anyhow::Result<()> {
         let airfoil = AirfoilGenerator::from_naca(code, num_points)?;
 
         self.state.current_airfoil = Some(airfoil);

@@ -1,34 +1,33 @@
-use egui_plot::{PlotPoint, PlotPoints, Polygon};
 use crate::backend::application::Application;
 use crate::backend::structs::airfoil::Airfoil;
 use crate::backend::structs::vector2::Vector2;
+use egui_plot::{PlotPoint, PlotPoints, Polygon};
 
 pub struct EguiApplication {
-    app : Application,
+    app: Application,
 
     last_error_message: Option<String>,
 
     // Airfoil
-    naca_code : u16,
-    num_points : usize,
+    naca_code: u16,
+    num_points: usize,
 
     // Freestream
-    speed : f64,
-    angle_of_attack : f64, // degrees
+    speed: f64,
+    angle_of_attack: f64, // degrees
 }
 
 impl Default for EguiApplication {
     fn default() -> Self {
         Self {
-            app : Application::default(),
-            last_error_message : None,
+            app: Application::default(),
+            last_error_message: None,
 
+            naca_code: 4412,
+            num_points: 100,
 
-            naca_code : 4412,
-            num_points : 100,
-
-            speed : 5.0,
-            angle_of_attack : 3.0,
+            speed: 5.0,
+            angle_of_attack: 3.0,
         }
     }
 }
@@ -39,7 +38,7 @@ impl EguiApplication {
     }
 
     /// Takes a result, and if it's an error, set the message.
-    pub fn catch_error(&mut self, result : anyhow::Result<()>) {
+    pub fn catch_error(&mut self, result: anyhow::Result<()>) {
         if let Err(err) = result {
             self.last_error_message = Some(format!("{}", err));
         }
@@ -53,10 +52,7 @@ impl EguiApplication {
 
         // Conversion with assured safety
         let pts = unsafe {
-            std::slice::from_raw_parts(
-                points.as_ptr() as *const PlotPoint,
-                points.len(),
-            )
+            std::slice::from_raw_parts(points.as_ptr() as *const PlotPoint, points.len())
         };
 
         PlotPoints::Borrowed(pts)
@@ -96,7 +92,7 @@ impl eframe::App for EguiApplication {
                     cols[1].add(
                         egui::DragValue::new(&mut self.naca_code)
                             .range(0..=9999)
-                            .custom_formatter(|n, _| format!("{:04}", n as i64))
+                            .custom_formatter(|n, _| format!("{:04}", n as i64)),
                     );
                 });
 
@@ -105,7 +101,7 @@ impl eframe::App for EguiApplication {
 
                     cols[1].add(
                         egui::DragValue::new(&mut self.num_points)
-                            .range(Airfoil::MIN_POINTS..=usize::MAX)
+                            .range(Airfoil::MIN_POINTS..=usize::MAX),
                     );
                 });
 
@@ -117,7 +113,9 @@ impl eframe::App for EguiApplication {
 
                     // Generate button (application call)
                     if cols[1].button("Generate").clicked() {
-                        let res = self.app.airfoil_from_naca_code(self.naca_code.into(), self.num_points.into());
+                        let res = self
+                            .app
+                            .airfoil_from_naca_code(self.naca_code, self.num_points);
 
                         self.catch_error(res);
                     }
@@ -130,23 +128,16 @@ impl eframe::App for EguiApplication {
                 cols[1].columns(2, |cols| {
                     cols[0].label("Speed:");
 
-                    cols[1].add(
-                        egui::DragValue::new(&mut self.speed)
-                            .range(0.0..=f64::MAX)
-                    );
+                    cols[1].add(egui::DragValue::new(&mut self.speed).range(0.0..=f64::MAX));
                 });
 
                 cols[1].columns(2, |cols| {
                     cols[0].label("Angle of attack (deg):");
 
-                    cols[1].add(
-                        egui::DragValue::new(&mut self.angle_of_attack)
-                            .range(0.0..=360.0)
-                    );
+                    cols[1].add(egui::DragValue::new(&mut self.angle_of_attack).range(0.0..=360.0));
                 });
 
                 cols[1].separator();
-
             });
 
             // Error dialog
@@ -169,7 +160,9 @@ impl eframe::App for EguiApplication {
                     });
 
                 // When the window is closed, clear the error message
-                if !open { self.last_error_message = None; }
+                if !open {
+                    self.last_error_message = None;
+                }
             }
         });
     }

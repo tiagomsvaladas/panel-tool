@@ -1,12 +1,15 @@
+use crate::backend::structs::vector2::Vector2;
 use std::hint::cold_path;
 use thiserror::Error;
-use crate::backend::structs::vector2::Vector2;
 
 /// TODO: have some form of cord length, for now, normalized airfoils are assumed
 /// (maybe just support normalized airfoils, though invariants need be check)
 /// Airfoil data object, holds the collocation/node points of its boundary.
 /// Invariants:
-/// The first and last nodes should be equal. (Closed trailing edge)
+/// The first and last nodes should be equal. (Closed trailing edge);
+/// Winding order should be counter clockwise:
+/// Trailing edge -> upper surface -> leading edge -> lower surface -> trailing edge;
+/// Number of points > MIN_POINTS
 #[derive(Debug)]
 pub struct Airfoil {
     // Collocation points
@@ -23,12 +26,10 @@ pub enum AirfoilError {
 }
 
 impl Airfoil {
-    pub const MIN_POINTS : usize = 3;
-    
+    pub const MIN_POINTS: usize = 3;
+
     /// Create an Airfoil, taking either already owned data or cloning it.
-    pub fn new(
-        pts: impl Into<Box<[Vector2]>> + AsRef<[Vector2]>,
-    ) -> Result<Self, AirfoilError> {
+    pub fn new(pts: impl Into<Box<[Vector2]>> + AsRef<[Vector2]>) -> Result<Self, AirfoilError> {
         let pts_ref = pts.as_ref();
 
         // Empty array
@@ -42,7 +43,7 @@ impl Airfoil {
         let lst = pts_ref.last().unwrap();
 
         if fst.squared_distance(*lst) > 1e-6 {
-            return Err(AirfoilError::UnclosedTrailingEdge)
+            return Err(AirfoilError::UnclosedTrailingEdge);
         }
 
         Ok(Self { pts: pts.into() })
@@ -54,5 +55,7 @@ impl Airfoil {
     }
 
     /// Return immutable slice to the points.
-    pub fn points(&self) -> &[Vector2] { &self.pts }
+    pub fn points(&self) -> &[Vector2] {
+        &self.pts
+    }
 }

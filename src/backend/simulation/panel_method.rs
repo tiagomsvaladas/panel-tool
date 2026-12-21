@@ -1,8 +1,8 @@
-use faer::linalg::solvers::Solve;
-use faer::Mat;
 use crate::backend::simulation::panel::Panel;
 use crate::backend::simulation::panel_method::panel_method_helpers::upwash;
 use crate::backend::structs::vector2::Vector2;
+use faer::Mat;
+use faer::linalg::solvers::Solve;
 
 /// The panel method consists of forming a linear system equations Ax + b = 0,
 /// where in this case, x is the vector of circulation at every node, A is the upwash matrix,
@@ -22,48 +22,48 @@ use crate::backend::structs::vector2::Vector2;
 /// as the velocity is in local space, and γ1 is considered to be 1 in ψ1 and 0 in ψ2, and
 /// vice versa.
 mod panel_method_helpers {
-    use std::f64::consts::PI;
     use crate::backend::simulation::panel::Panel;
     use crate::backend::structs::vector2::Vector2;
+    use std::f64::consts::PI;
 
     /// u/γ1(x, y) and v/γ1(x, y) in local space. Returns (u, v).
-    fn norm_psi1(p : Vector2) -> Vector2 {
+    fn norm_psi1(p: Vector2) -> Vector2 {
         // Distance to edges
         let r1 = p.norm();
         let r2 = p.distance(Vector2::new(1.0, 0.0));
 
         // Angle to edges
         let theta1 = p.y.atan2(p.x);
-        let theta2 = p.y.atan2(p.x-1.0);
+        let theta2 = p.y.atan2(p.x - 1.0);
 
         let cst = 1.0 / (2.0 * PI);
 
-        let u = -cst * (p.y * (r1/r2).ln() + (1.0-p.x) * (theta2 - theta1));
-        let v = cst * ((p.x-1.0) * (r2/r1).ln() - p.y * (theta2 - theta1) + 1.0);
+        let u = -cst * (p.y * (r1 / r2).ln() + (1.0 - p.x) * (theta2 - theta1));
+        let v = cst * ((p.x - 1.0) * (r2 / r1).ln() - p.y * (theta2 - theta1) + 1.0);
 
         Vector2::new(u, v)
     }
 
     /// u/γ2(x, y) and v/γ2(x, y) in local space. Returns (u, v).
-    fn norm_psi2(p : Vector2) -> Vector2 {
+    fn norm_psi2(p: Vector2) -> Vector2 {
         // Distance to edges
         let r1 = p.norm();
         let r2 = p.distance(Vector2::new(1.0, 0.0));
 
         // Angle to edges
         let theta1 = p.y.atan2(p.x);
-        let theta2 = p.y.atan2(p.x-1.0);
+        let theta2 = p.y.atan2(p.x - 1.0);
 
         let cst = 1.0 / (2.0 * PI);
 
-        let u = -cst * (p.y * (r2/r1).ln() + p.x * (theta2 - theta1));
-        let v = cst * (p.x * (r1/r2).ln() + p.y * (theta2 - theta1) - 1.0);
+        let u = -cst * (p.y * (r2 / r1).ln() + p.x * (theta2 - theta1));
+        let v = cst * (p.x * (r1 / r2).ln() + p.y * (theta2 - theta1) - 1.0);
 
         Vector2::new(u, v)
     }
 
     /// Calculate influence γj in panel i's upstream
-    pub(super) fn upwash(panels : &[Panel], i : usize, j : usize) -> f64 {
+    pub(super) fn upwash(panels: &[Panel], i: usize, j: usize) -> f64 {
         let mut vel = Vector2::new(0.0, 0.0);
 
         // If it is the first circulation, there is no panel before to evaluate/influence
@@ -72,15 +72,14 @@ mod panel_method_helpers {
             let v = if i == j - 1 {
                 // Self influence case, the normal velocity is already a fixed case
                 Vector2::new(0.25, -1.0 / (2.0 * PI))
-            }
-            else {
-                let p = panels[j-1].point_global_to_local(panels[i].midpoint());
+            } else {
+                let p = panels[j - 1].point_global_to_local(panels[i].midpoint());
 
                 // Evaluate only the contribution of γ2 = γj
                 norm_psi2(p)
             };
 
-            vel += panels[j-1].vector_local_to_global(v);
+            vel += panels[j - 1].vector_local_to_global(v);
         }
 
         // If it is the last circulation, there is no panel after to evaluate/influence
@@ -121,7 +120,7 @@ mod panel_method_helpers {
             // Global coordinate panels
             let panels = [
                 Panel::new(Vector2::new(0.0, 1.0), Vector2::new(1.0, 1.2)),
-                Panel::new(Vector2::new(1.0, 1.2), Vector2::new(0.5, 1.4))
+                Panel::new(Vector2::new(1.0, 1.2), Vector2::new(0.5, 1.4)),
             ];
 
             // Assert global to local transformation
@@ -142,33 +141,36 @@ mod panel_method_helpers {
 struct PanelMethodSolver;
 
 impl PanelMethodSolver {
-    pub fn solve(pts : &[Vector2], alpha : f64) -> Box<[f64]> {
+    pub fn solve(pts: &[Vector2], alpha: f64) -> Box<[f64]> {
         let v_inf = Vector2::new(alpha.cos(), alpha.sin());
 
         // Initialize panels
         let num_points = pts.len();
         let num_panels = pts.len() - 1;
-        let mut panels : Vec<Panel> = Vec::with_capacity(num_points - 1);
+        let mut panels: Vec<Panel> = Vec::with_capacity(num_points - 1);
 
         let p_ptr = panels.as_mut_ptr();
 
-        let mut b : Mat<f64> = Mat::zeros(num_points, 1);
+        let mut b: Mat<f64> = Mat::zeros(num_points, 1);
         // Create panels
         for i in 0..num_panels {
-            let panel = Panel::new(pts[i], pts[i+1]);
+            let panel = Panel::new(pts[i], pts[i + 1]);
 
             // Fill the b vector in the same loop to avoid repetition
             // upwash due to the freestream: V_inf dot n
             b[(i, 0)] = v_inf.dot(panel.normal());
 
-            unsafe { *p_ptr.add(i) = panel;
+            unsafe {
+                *p_ptr.add(i) = panel;
             }
         }
 
-        unsafe { panels.set_len(num_panels); }
+        unsafe {
+            panels.set_len(num_panels);
+        }
 
         // Initialize matrix
-        let mut a : Mat<f64> = Mat::zeros(num_points, num_points);
+        let mut a: Mat<f64> = Mat::zeros(num_points, num_points);
 
         for j in 0..num_points {
             for i in 0..num_panels {
@@ -177,7 +179,7 @@ impl PanelMethodSolver {
         }
 
         // Kutta condition
-        b[(num_points -1, 0)] = 0.0;
+        b[(num_points - 1, 0)] = 0.0;
         a[(num_points - 1, 0)] = 1.0;
         a[(num_points - 1, num_points - 1)] = 1.0;
 
@@ -185,11 +187,11 @@ impl PanelMethodSolver {
         let plu = a.partial_piv_lu();
         let x = plu.solve(&b);
 
+        // Convert to box
         let vec: Vec<f64> = (0..x.nrows()).map(|i| x[(i, 0)]).collect();
         vec.into_boxed_slice()
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -249,6 +251,8 @@ mod tests {
 
         let x = PanelMethodSolver::solve(&points, 0.052);
 
-        for i in 0..pre_calc_x.len() { assert!((x[i] - pre_calc_x[i]).abs() < 1e-1); }
+        for i in 0..pre_calc_x.len() {
+            assert!((x[i] - pre_calc_x[i]).abs() < 1e-1);
+        }
     }
 }

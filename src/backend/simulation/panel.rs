@@ -2,19 +2,19 @@ use crate::backend::structs::vector2::Vector2;
 
 /// Cached panel values.
 pub(super) struct Panel {
-    p1 : Vector2,
-    p2 : Vector2,
+    p1: Vector2,
+    p2: Vector2,
 
     // Cached values
     normal: Vector2, // CW rotation
     midpoint: Vector2,
     length: f64,
-    c : f64, // cosine of the angle with the x-axis
-    s : f64, // sine of the angle with the x-axis
+    c: f64, // cosine of the angle with the x-axis
+    s: f64, // sine of the angle with the x-axis
 }
 
 impl Panel {
-    pub fn new(p1 : Vector2, p2 : Vector2) -> Self {
+    pub fn new(p1: Vector2, p2: Vector2) -> Self {
         let l = p1.distance(p2);
 
         let (c, s) = p1.angle_cos_sin(p2);
@@ -23,14 +23,14 @@ impl Panel {
         let m = (p1 + p2) * 0.5;
 
         Self {
-            p1, p2,
+            p1,
+            p2,
             normal: n,
             midpoint: m,
-            c, s,
-            length: l
+            c,
+            s,
+            length: l,
         }
-
-
     }
 
     // region Getters
@@ -71,7 +71,7 @@ impl Panel {
     // endregion
 
     /// Transform a point from global space to local panel space [(0, 0) to (1, 0)].
-    pub fn point_global_to_local(&self, p : Vector2) -> Vector2 {
+    pub fn point_global_to_local(&self, p: Vector2) -> Vector2 {
         // Offset
         let pt = p - self.p1;
 
@@ -84,9 +84,8 @@ impl Panel {
     }
 
     /// Transform a vector from local space [(0, 0) to (1, 0)] to global space.
-    pub fn vector_local_to_global(&self, v : Vector2) -> Vector2 {
+    pub fn vector_local_to_global(&self, v: Vector2) -> Vector2 {
         // Rotation by the panels angle
-        Vector2::new(v.x * self.c - v.y * self.s,
-                     v.x * self.s + v.y * self.c)
+        Vector2::new(v.x * self.c - v.y * self.s, v.x * self.s + v.y * self.c)
     }
 }
