@@ -5,7 +5,7 @@ pub(super) struct State {
     curr_airfoil: Option<Airfoil>,
 
     // Vector of gammas from last simulation
-    sim_run_results: Option<Box<[f64]>>
+    sim_run_results: Option<Box<[f64]>>,
 }
 
 impl State {

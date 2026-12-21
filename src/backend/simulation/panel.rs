@@ -13,6 +13,7 @@ pub(super) struct Panel {
     s: f64, // sine of the angle with the x-axis
 }
 
+#[allow(dead_code)]
 impl Panel {
     pub fn new(p1: Vector2, p2: Vector2) -> Self {
         let l = p1.distance(p2);

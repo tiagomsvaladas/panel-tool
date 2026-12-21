@@ -45,7 +45,9 @@ impl AirfoilGenerator {
             return Err(AirfoilGenerationError::InvalidMaxCamberPos(p));
         }
         if num_points < Airfoil::MIN_POINTS {
-            return Err(AirfoilGenerationError::FailedInvariants(AirfoilError::NotEnoughPoints));
+            return Err(AirfoilGenerationError::FailedInvariants(
+                AirfoilError::NotEnoughPoints,
+            ));
         }
 
         // Final points

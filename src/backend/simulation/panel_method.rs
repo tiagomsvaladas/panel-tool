@@ -226,7 +226,7 @@ mod tests {
         ];
 
         // Calculated in MATLAB solver for 3º angle of attack
-        const pre_calc_x: [f64; 21] = [
+        const PRE_CALC_X: [f64; 21] = [
             0.235255735983326,
             0.915106278931551,
             1.048111001567855,
@@ -252,8 +252,8 @@ mod tests {
 
         let x = PanelMethodSolver::solve(&points, 0.052);
 
-        for i in 0..pre_calc_x.len() {
-            assert!((x[i] - pre_calc_x[i]).abs() < 1e-1);
+        for i in 0..PRE_CALC_X.len() {
+            assert!((x[i] - PRE_CALC_X[i]).abs() < 1e-1);
         }
     }
 }

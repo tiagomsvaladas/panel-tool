@@ -20,7 +20,9 @@ impl Application {
     }
 
     /// Drops the stored airfoil in state.
-    pub fn clear_airfoil(&mut self) { self.state.set_curr_airfoil(None); }
+    pub fn clear_airfoil(&mut self) {
+        self.state.set_curr_airfoil(None);
+    }
 
     /// Returns a mutable slice for the current airfoil, if there is one, else, returns an empty
     /// slice.
@@ -33,13 +35,13 @@ impl Application {
 
     /// Calculates a single simulation with a given angle of attack [rad], and stores the results
     /// in the state.
-    pub fn run_simulation(&mut self, alpha : f64) -> anyhow::Result<()> {
+    pub fn run_simulation(&mut self, alpha: f64) -> anyhow::Result<()> {
         if let Some(airfoil) = self.state.curr_airfoil() {
             let results = PanelMethodSolver::solve(airfoil.points(), alpha);
 
             self.state.set_sim_run_results(Some(results));
 
-            return Ok(())
+            return Ok(());
         }
 
         anyhow::bail!("No airfoil created.")
