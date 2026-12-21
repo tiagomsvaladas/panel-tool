@@ -1,7 +1,7 @@
 use egui_plot::{PlotPoint, PlotPoints, Polygon};
 use crate::backend::application::Application;
 use crate::backend::structs::airfoil::Airfoil;
-use crate::backend::structs::point::Point;
+use crate::backend::structs::vector2::Vector2;
 
 pub struct EguiApplication {
     app : Application,
@@ -46,10 +46,10 @@ impl EguiApplication {
     }
 
     /// Auxiliary function for zero cost conversion from Point to PlotPoints.
-    fn points_to_plot_points(points: &[Point]) -> PlotPoints<'_> {
+    fn points_to_plot_points(points: &[Vector2]) -> PlotPoints<'_> {
         // Ensure memory layout matches at compile time
-        const _: () = assert!(size_of::<Point>() == size_of::<PlotPoint>());
-        const _: () = assert!(align_of::<Point>() == align_of::<PlotPoint>());
+        const _: () = assert!(size_of::<Vector2>() == size_of::<PlotPoint>());
+        const _: () = assert!(align_of::<Vector2>() == align_of::<PlotPoint>());
 
         // Conversion with assured safety
         let pts = unsafe {

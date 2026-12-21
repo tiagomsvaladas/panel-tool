@@ -3,7 +3,7 @@ use crate::backend::structs::airfoil::{Airfoil, AirfoilError};
 use std::f64::consts::PI;
 use std::hint::cold_path;
 use thiserror::Error;
-use crate::backend::structs::point::Point;
+use crate::backend::structs::vector2::Vector2;
 
 #[derive(Debug, Error)]
 pub enum AirfoilGenerationError {
@@ -36,11 +36,11 @@ impl AirfoilGenerator {
         if num_points < Airfoil::MIN_POINTS { AirfoilGenerationError::FailedInvariants(AirfoilError::NotEnoughPoints); }
 
         // Final points
-        let mut pts : Vec<Point> = Vec::with_capacity(num_points);
+        let mut pts : Vec<Vector2> = Vec::with_capacity(num_points);
 
         // It is cheaper to write directly to the pointers since the whole vector will be occupied
         // and every value will be set.
-        let ptr: *mut Point = pts.as_mut_ptr();
+        let ptr: *mut Vector2 = pts.as_mut_ptr();
 
         // Pre-calculate shared constants
         let c1 = if p != 0.0 {m / (p * p)} else {cold_path(); 0.0};
@@ -75,7 +75,7 @@ impl AirfoilGenerator {
 
             // Override the uninitialized memory
             unsafe {
-                *ptr.add(i) = Point::new(xc - yt * sin_t, yc + yt * cos_t);
+                *ptr.add(i) = Vector2::new(xc - yt * sin_t, yc + yt * cos_t);
             }
         }
 

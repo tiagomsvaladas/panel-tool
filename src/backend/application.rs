@@ -1,6 +1,6 @@
 use crate::backend::airfoil_generator::AirfoilGenerator;
 use crate::backend::state::State;
-use crate::backend::structs::point::Point;
+use crate::backend::structs::vector2::Vector2;
 
 #[derive(Debug, Default)]
 pub struct Application {
@@ -25,7 +25,7 @@ impl Application {
 
     /// Returns a mutable slice for the current airfoil, if there is one, else, returns an empty
     /// slice.
-    pub fn get_curr_airfoil_points(&self) -> &[Point] {
+    pub fn get_curr_airfoil_points(&self) -> &[Vector2] {
         self.state
             .current_airfoil
             .as_ref()

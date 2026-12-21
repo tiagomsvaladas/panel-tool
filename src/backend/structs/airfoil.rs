@@ -1,6 +1,6 @@
 use std::hint::cold_path;
 use thiserror::Error;
-use crate::backend::structs::point::Point;
+use crate::backend::structs::vector2::Vector2;
 
 /// TODO: have some form of cord length, for now, normalized airfoils are assumed
 /// (maybe just support normalized airfoils, though invariants need be check)
@@ -10,7 +10,7 @@ use crate::backend::structs::point::Point;
 #[derive(Debug)]
 pub struct Airfoil {
     // Collocation points
-    pts: Box<[Point]>,
+    pts: Box<[Vector2]>,
 }
 
 #[derive(Debug, Error)]
@@ -27,7 +27,7 @@ impl Airfoil {
     
     /// Create an Airfoil, taking either already owned data or cloning it.
     pub fn new(
-        pts: impl Into<Box<[Point]>> + AsRef<[Point]>,
+        pts: impl Into<Box<[Vector2]>> + AsRef<[Vector2]>,
     ) -> Result<Self, AirfoilError> {
         let pts_ref = pts.as_ref();
 
@@ -41,7 +41,7 @@ impl Airfoil {
         let fst = pts_ref.first().unwrap();
         let lst = pts_ref.last().unwrap();
 
-        if fst.squared_distance(lst) > 1e-6 {
+        if fst.squared_distance(*lst) > 1e-6 {
             return Err(AirfoilError::UnclosedTrailingEdge)
         }
 
@@ -54,5 +54,5 @@ impl Airfoil {
     }
 
     /// Return immutable slice to the points.
-    pub fn points(&self) -> &[Point] { &self.pts }
+    pub fn points(&self) -> &[Vector2] { &self.pts }
 }

@@ -1,2 +1,2 @@
 pub mod airfoil;
-pub mod point;
+pub mod vector2;
