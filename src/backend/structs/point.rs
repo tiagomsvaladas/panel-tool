@@ -1,6 +1,7 @@
 use std::ops;
 
 #[derive(Debug, Default, Copy, Clone)]
+#[repr(C)]
 pub struct Point {
     pub x: f64,
     pub y: f64,
