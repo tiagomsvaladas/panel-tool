@@ -111,11 +111,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_generator() {
+    fn parameter_test() {
         assert_eq!(AirfoilGenerator::naca_to_mpt(4412), (0.04, 0.4, 0.12));
         assert_eq!(AirfoilGenerator::naca_to_mpt(0012), (0.0, 0.0, 0.12));
         assert_eq!(AirfoilGenerator::naca_to_mpt(1234), (0.01, 0.2, 0.34));
+    }
 
+    #[test]
+    fn generator_test() {
         // Test generation of airfoils
         assert!(AirfoilGenerator::from_naca(4412, 4).is_ok());
         assert!(AirfoilGenerator::from_naca(4412, 3).is_ok());

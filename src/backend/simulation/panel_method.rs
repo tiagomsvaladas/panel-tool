@@ -1,3 +1,9 @@
+use faer::linalg::solvers::Solve;
+use faer::Mat;
+use crate::backend::simulation::panel::Panel;
+use crate::backend::simulation::panel_method::panel_method_helpers::upwash;
+use crate::backend::structs::vector2::Vector2;
+
 /// The panel method consists of forming a linear system equations Ax + b = 0,
 /// where in this case, x is the vector of circulation at every node, A is the upwash matrix,
 /// where A i,j is the upwash influence of γ i at the panel j, b is the upwash influence vector
@@ -57,7 +63,7 @@ mod panel_method_helpers {
     }
 
     /// Calculate influence γj in panel i's upstream
-    fn upwash(panels : &[Panel], i : usize, j : usize) -> f64 {
+    pub(super) fn upwash(panels : &[Panel], i : usize, j : usize) -> f64 {
         let mut vel = Vector2::new(0.0, 0.0);
 
         // If it is the first circulation, there is no panel before to evaluate/influence
@@ -102,19 +108,21 @@ mod panel_method_helpers {
         use super::*;
 
         #[test]
-        fn test_generator() {
-            // Validate self influence
+        fn test_self_influence() {
             assert_eq!(norm_psi1(Vector2::new(0.5, 0.0)).y, 1.0 / (2.0 * PI));
             assert_eq!(norm_psi2(Vector2::new(0.5, 0.0)).y, -1.0 / (2.0 * PI));
+        }
+
+        #[test]
+        fn prototype_test() {
+            // These values were compared with my MATLAB prototype
+            let eval_point = Vector2::new(0.5, 1.5);
 
             // Global coordinate panels
             let panels = [
                 Panel::new(Vector2::new(0.0, 1.0), Vector2::new(1.0, 1.2)),
                 Panel::new(Vector2::new(1.0, 1.2), Vector2::new(0.5, 1.4))
             ];
-
-            // These values were compared with my MATLAB prototype
-            let eval_point = Vector2::new(0.5, 1.5);
 
             // Assert global to local transformation
             let local_eval_point = panels[0].point_global_to_local(eval_point);
@@ -125,9 +133,122 @@ mod panel_method_helpers {
             assert!(local_velocity.approx_eq(Vector2::new(-0.2890, 0.0307), 1e-4));
 
             // Test upwash
-            assert!((upwash(panels.as_slice(), 0, 0) - 0.1592).abs() < 1e-3);
-            assert!((upwash(panels.as_slice(), 0, 1) + 0.2610).abs() < 1e-3);
+            assert!((upwash(panels.as_slice(), 0, 0) + 0.1592).abs() < 1e-3);
+            assert!((upwash(panels.as_slice(), 0, 1) - 0.2610).abs() < 1e-3);
         }
     }
 }
 
+struct PanelMethodSolver;
+
+impl PanelMethodSolver {
+    pub fn solve(pts : &[Vector2], alpha : f64) -> Box<[f64]> {
+        let v_inf = Vector2::new(alpha.cos(), alpha.sin());
+
+        // Initialize panels
+        let num_points = pts.len();
+        let num_panels = pts.len() - 1;
+        let mut panels : Vec<Panel> = Vec::with_capacity(num_points - 1);
+
+        let p_ptr = panels.as_mut_ptr();
+
+        let mut b : Mat<f64> = Mat::zeros(num_points, 1);
+        // Create panels
+        for i in 0..num_panels {
+            let panel = Panel::new(pts[i], pts[i+1]);
+
+            // Fill the b vector in the same loop to avoid repetition
+            // upwash due to the freestream: V_inf dot n
+            b[(i, 0)] = v_inf.dot(panel.normal());
+
+            unsafe { *p_ptr.add(i) = panel;
+            }
+        }
+
+        unsafe { panels.set_len(num_panels); }
+
+        // Initialize matrix
+        let mut a : Mat<f64> = Mat::zeros(num_points, num_points);
+
+        for j in 0..num_points {
+            for i in 0..num_panels {
+                a[(i, j)] = upwash(panels.as_slice(), i, j);
+            }
+        }
+
+        // Kutta condition
+        b[(num_points -1, 0)] = 0.0;
+        a[(num_points - 1, 0)] = 1.0;
+        a[(num_points - 1, num_points - 1)] = 1.0;
+
+        // Solve with LU partial decomposition, good method for non-singular square matrices
+        let plu = a.partial_piv_lu();
+        let x = plu.solve(&b);
+
+        let vec: Vec<f64> = (0..x.nrows()).map(|i| x[(i, 0)]).collect();
+        vec.into_boxed_slice()
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prototype_test() {
+        // NACA4412
+        let points = [
+            Vector2::new(1.000000000000000, -0.000000000000000),
+            Vector2::new(0.975972447358991, 0.006669430878125),
+            Vector2::new(0.905964796345150, 0.024708585164396),
+            Vector2::new(0.796195066321611, 0.049065029459526),
+            Vector2::new(0.656805932225007, 0.073424092184280),
+            Vector2::new(0.501174410102445, 0.091737343498912),
+            Vector2::new(0.343868930454965, 0.098791863511140),
+            Vector2::new(0.200538530575680, 0.088043960752438),
+            Vector2::new(0.088560250691998, 0.062342838903176),
+            Vector2::new(0.019693407908321, 0.030193230389623),
+            Vector2::new(0.0, 0.0),
+            Vector2::new(0.029250075796526, -0.020703966723300),
+            Vector2::new(0.102422754933055, -0.028705551332863),
+            Vector2::new(0.211676217131847, -0.026841135989380),
+            Vector2::new(0.347114075170088, -0.020277451643959),
+            Vector2::new(0.498825589897555, -0.013959565721135),
+            Vector2::new(0.652211062149941, -0.007818442215530),
+            Vector2::new(0.791590185970862, -0.003543118555610),
+            Vector2::new(0.903052198029797, -0.001270545994254),
+            Vector2::new(0.975084068936163, -0.000276714417322),
+            Vector2::new(1.000000000000000, 0.000000000000000),
+        ];
+
+        // Calculated in MATLAB solver for 3º angle of attack
+        const pre_calc_x: [f64; 21] = [
+            0.235255735983326,
+            0.915106278931551,
+            1.048111001567855,
+            1.145842153653364,
+            1.230724127666119,
+            1.312073392952124,
+            1.406656459748022,
+            1.453470063250669,
+            1.455337877982636,
+            1.441096323012965,
+            0.456818210490459,
+            -0.826731600250075,
+            -0.928776828838698,
+            -0.923953266765196,
+            -0.907562897692639,
+            -0.909998011149350,
+            -0.901560051420955,
+            -0.894202934712265,
+            -0.881680721697775,
+            -0.837643125243684,
+            -0.235255735983326,
+        ];
+
+        let x = PanelMethodSolver::solve(&points, 0.052);
+
+        for i in 0..pre_calc_x.len() { assert!((x[i] - pre_calc_x[i]).abs() < 1e-1); }
+    }
+}
