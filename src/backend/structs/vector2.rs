@@ -66,6 +66,10 @@ impl Vector2 {
             y: self.x,
         }
     }
+
+    pub fn approx_eq(self, other: Self, eps: f64) -> bool {
+        (self.x - other.x).abs() < eps && (self.y - other.y).abs() < eps
+    }
 }
 
 impl ops::Add for Vector2 {
