@@ -117,14 +117,14 @@ mod tests {
         assert_eq!(AirfoilGenerator::naca_to_mpt(1234), (0.01, 0.2, 0.34));
 
         // Test generation of airfoils
-        assert!(AirfoilGenerator::from_naca(4412, 2).is_ok());
+        assert!(AirfoilGenerator::from_naca(4412, 4).is_ok());
         assert!(AirfoilGenerator::from_naca(4412, 3).is_ok());
 
-        assert!(AirfoilGenerator::from_naca(0012, 2).is_ok());
+        assert!(AirfoilGenerator::from_naca(0012, 4).is_ok());
         assert!(AirfoilGenerator::from_naca(0012, 3).is_ok());
 
         // Must fail because position of max camber is outside valid range
-        assert!(AirfoilGenerator::from_naca(1012, 2).is_err());
+        assert!(AirfoilGenerator::from_naca(1012, 4).is_err());
         assert!(AirfoilGenerator::from_naca(1012, 3).is_err());
     }
 }
