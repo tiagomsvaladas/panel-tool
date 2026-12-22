@@ -1,5 +1,5 @@
 use crate::backend::airfoil_generator::AirfoilGenerator;
-use crate::backend::simulation::panel_method::PanelMethodSolver;
+use crate::backend::simulation::panel_method_solver::PanelMethodSolver;
 use crate::backend::state::State;
 use crate::backend::structs::vector2::Vector2;
 
