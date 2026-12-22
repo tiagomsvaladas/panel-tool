@@ -22,6 +22,7 @@ impl Application {
     /// Drops the stored airfoil in state.
     pub fn clear_airfoil(&mut self) {
         self.state.set_curr_airfoil(None);
+        self.state.set_cached_panels(None);
     }
 
     /// Returns a mutable slice for the current airfoil, if there is one, else, returns an empty
@@ -40,6 +41,7 @@ impl Application {
             let panels = PanelMethodSolver::generate_panels(airfoil.points());
             let results = PanelMethodSolver::solve(panels.as_ref(), alpha);
 
+            self.state.set_cached_panels(Some(panels));
             self.state.set_sim_run_results(Some(results));
 
             return Ok(());

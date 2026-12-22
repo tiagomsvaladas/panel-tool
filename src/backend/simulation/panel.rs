@@ -1,6 +1,7 @@
 use crate::backend::structs::vector2::Vector2;
 
 /// Cached panel values.
+#[derive(Debug)]
 pub struct Panel {
     p1: Vector2,
     p2: Vector2,
