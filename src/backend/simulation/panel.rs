@@ -1,7 +1,7 @@
 use crate::backend::structs::vector2::Vector2;
 
 /// Cached panel values.
-pub(super) struct Panel {
+pub struct Panel {
     p1: Vector2,
     p2: Vector2,
 

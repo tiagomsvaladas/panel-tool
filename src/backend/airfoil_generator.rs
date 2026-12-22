@@ -23,7 +23,7 @@ pub enum AirfoilGenerationError {
     FailedInvariants(#[from] AirfoilError),
 }
 
-pub struct AirfoilGenerator;
+pub(super) struct AirfoilGenerator;
 
 impl AirfoilGenerator {
     /// Generates a normalized airfoil from the normalized maximum camber, normalized position of the

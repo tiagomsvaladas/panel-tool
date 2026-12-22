@@ -37,7 +37,8 @@ impl Application {
     /// in the state.
     pub fn run_simulation(&mut self, alpha: f64) -> anyhow::Result<()> {
         if let Some(airfoil) = self.state.curr_airfoil() {
-            let results = PanelMethodSolver::solve(airfoil.points(), alpha);
+            let panels = PanelMethodSolver::generate_panels(airfoil.points());
+            let results = PanelMethodSolver::solve(panels.as_ref(), alpha);
 
             self.state.set_sim_run_results(Some(results));
 

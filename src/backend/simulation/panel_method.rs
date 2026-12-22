@@ -21,7 +21,7 @@ use faer::linalg::solvers::Solve;
 /// where, in this case ψ1/γ1 and ψ2/γ1 are just functions of the point of evaluation (x, y)
 /// as the velocity is in local space, and γ1 is considered to be 1 in ψ1 and 0 in ψ2, and
 /// vice versa.
-mod panel_method_helpers {
+pub(super) mod panel_method_helpers {
     use crate::backend::simulation::panel::Panel;
     use crate::backend::structs::vector2::Vector2;
     use std::f64::consts::PI;
@@ -141,41 +141,41 @@ mod panel_method_helpers {
 pub struct PanelMethodSolver;
 
 impl PanelMethodSolver {
+    /// Auxiliary function to create the panel array for storing and reuse.
     #[must_use]
-    pub fn solve(pts: &[Vector2], alpha: f64) -> Box<[f64]> {
+    pub fn generate_panels(pts: &[Vector2]) -> Box<[Panel]> {
+        let num_panels = pts.len() - 1;
+        let mut panels: Vec<Panel> = Vec::with_capacity(num_panels);
+
+        let ptr = panels.as_mut_ptr();
+
+        // Create panels
+        (0..num_panels).for_each(|i| unsafe {
+            *ptr.add(i) = Panel::new(pts[i], pts[i + 1])
+        });
+
+        unsafe { panels.set_len(num_panels); }
+
+        panels.into_boxed_slice()
+    }
+
+    #[must_use]
+    pub fn solve(panels: &[Panel], alpha: f64) -> Box<[f64]> {
         let v_inf = Vector2::new(alpha.cos(), alpha.sin());
 
-        // Initialize panels
-        let num_points = pts.len();
-        let num_panels = pts.len() - 1;
-        let mut panels: Vec<Panel> = Vec::with_capacity(num_points - 1);
+        let num_points = panels.len() + 1;
+        let num_panels = panels.len();
 
-        let p_ptr = panels.as_mut_ptr();
-
-        let mut b: Mat<f64> = Mat::zeros(num_points, 1);
-        // Create panels
-        for i in 0..num_panels {
-            let panel = Panel::new(pts[i], pts[i + 1]);
-
-            // Fill the b vector in the same loop to avoid repetition
-            // upwash due to the freestream: V_inf dot n
-            b[(i, 0)] = v_inf.dot(panel.normal());
-
-            unsafe {
-                *p_ptr.add(i) = panel;
-            }
-        }
-
-        unsafe {
-            panels.set_len(num_panels);
-        }
-
-        // Initialize matrix
+        // Initialize matrix system
         let mut a: Mat<f64> = Mat::zeros(num_points, num_points);
+        let mut b: Mat<f64> = Mat::zeros(num_points, 1);
 
-        for j in 0..num_points {
-            for i in 0..num_panels {
-                a[(i, j)] = upwash(panels.as_slice(), i, j);
+        for i in 0..num_panels {
+            // upwash due to the freestream: V_inf dot n
+            b[(i, 0)] = v_inf.dot(panels[i].normal());
+
+            for j in 0..num_points {
+                a[(i, j)] = upwash(panels, i, j);
             }
         }
 
@@ -201,7 +201,7 @@ mod tests {
     #[test]
     fn prototype_test() {
         // NACA4412
-        let points = [
+        const POINTS : [Vector2; 21] = [
             Vector2::new(1.000000000000000, -0.000000000000000),
             Vector2::new(0.975972447358991, 0.006669430878125),
             Vector2::new(0.905964796345150, 0.024708585164396),
@@ -224,6 +224,8 @@ mod tests {
             Vector2::new(0.975084068936163, -0.000276714417322),
             Vector2::new(1.000000000000000, 0.000000000000000),
         ];
+
+        let panels = PanelMethodSolver::generate_panels(&POINTS);
 
         // Calculated in MATLAB solver for 3º angle of attack
         const PRE_CALC_X: [f64; 21] = [
@@ -250,7 +252,7 @@ mod tests {
             -0.235255735983326,
         ];
 
-        let x = PanelMethodSolver::solve(&points, 0.052);
+        let x = PanelMethodSolver::solve(panels.as_ref(), 0.052);
 
         for i in 0..PRE_CALC_X.len() {
             assert!((x[i] - PRE_CALC_X[i]).abs() < 1e-1);
