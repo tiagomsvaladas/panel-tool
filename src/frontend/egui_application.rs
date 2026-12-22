@@ -191,7 +191,7 @@ impl eframe::App for EguiApplication {
                 cols[1].columns(2, |cols| {
                     cols[0].label("Angle of attack (deg):");
 
-                    cols[1].add(egui::DragValue::new(&mut self.angle_of_attack).range(0.0..=360.0));
+                    cols[1].add(egui::DragValue::new(&mut self.angle_of_attack).range(-180.0..=180.0));
                 });
 
                 cols[1].separator();
