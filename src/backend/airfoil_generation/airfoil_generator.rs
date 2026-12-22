@@ -1,4 +1,4 @@
-use crate::backend::airfoil_generator::AirfoilGenerationError::InvalidNACACode;
+use crate::backend::airfoil_generation::airfoil_generator::AirfoilGenerationError::InvalidNACACode;
 use crate::backend::structs::airfoil::{Airfoil, AirfoilError};
 use crate::backend::structs::vector2::Vector2;
 use std::f64::consts::PI;
@@ -23,7 +23,7 @@ pub enum AirfoilGenerationError {
     FailedInvariants(#[from] AirfoilError),
 }
 
-pub(super) struct AirfoilGenerator;
+pub(in crate::backend) struct AirfoilGenerator;
 
 impl AirfoilGenerator {
     /// Generates a normalized airfoil from the normalized maximum camber, normalized position of the
