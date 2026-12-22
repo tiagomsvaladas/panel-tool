@@ -38,7 +38,7 @@ impl PanelMethodSolver {
 
         for i in 0..num_panels {
             // upwash due to the freestream: V_inf dot n
-            b[(i, 0)] = v_inf.dot(panels[i].normal());
+            b[(i, 0)] = -v_inf.dot(panels[i].normal());
 
             for j in 0..num_points {
                 a[(i, j)] = crate::backend::simulation::panel_method::panel_method_helpers::upwash(panels, i, j);
@@ -56,7 +56,7 @@ impl PanelMethodSolver {
 
         // Convert to box
         let vec: Vec<f64> = (0..x.nrows()).map(|i| x[(i, 0)]).collect();
-        SimulationResults::new(vec.into_boxed_slice())
+        SimulationResults::new(alpha, vec.into_boxed_slice())
     }
 }
 
@@ -95,27 +95,27 @@ mod tests {
 
         // Calculated in MATLAB solver for 3º angle of attack
         const PRE_CALC_X: [f64; 21] = [
-            0.235255735983326,
-            0.915106278931551,
-            1.048111001567855,
-            1.145842153653364,
-            1.230724127666119,
-            1.312073392952124,
-            1.406656459748022,
-            1.453470063250669,
-            1.455337877982636,
-            1.441096323012965,
-            0.456818210490459,
-            -0.826731600250075,
-            -0.928776828838698,
-            -0.923953266765196,
-            -0.907562897692639,
-            -0.909998011149350,
-            -0.901560051420955,
-            -0.894202934712265,
-            -0.881680721697775,
-            -0.837643125243684,
             -0.235255735983326,
+            -0.915106278931551,
+            -1.048111001567855,
+            -1.145842153653364,
+            -1.230724127666119,
+            -1.312073392952124,
+            -1.406656459748022,
+            -1.453470063250669,
+            -1.455337877982636,
+            -1.441096323012965,
+            -0.456818210490459,
+            0.826731600250075,
+            0.928776828838698,
+            0.923953266765196,
+            0.907562897692639,
+            0.909998011149350,
+            0.901560051420955,
+            0.894202934712265,
+            0.881680721697775,
+            0.837643125243684,
+            0.235255735983326,
         ];
 
         let gammas = PanelMethodSolver::solve(panels.as_ref(), 0.052).gammas;
