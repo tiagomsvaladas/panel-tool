@@ -26,7 +26,6 @@ impl Application {
     /// Resets state.
     pub fn reset(&mut self) {
         self.state.set_curr_airfoil(None);
-        self.state.set_cached_panels(None);
         self.state.set_sim_run_results(None);
     }
 
@@ -43,11 +42,9 @@ impl Application {
     /// in the state.
     pub fn run_simulation(&mut self, alpha: f64) -> anyhow::Result<()> {
         if let Some(airfoil) = self.state.curr_airfoil() {
-            let panels = PanelMethodSolver::generate_panels(airfoil.points());
-            let results = PanelMethodSolver::solve(panels.as_ref(), alpha);
+            let results = PanelMethodSolver::solve(airfoil.panels(), alpha);
 
-            // Cache results
-            self.state.set_cached_panels(Some(panels));
+            // Store results
             self.state.set_sim_run_results(Some(results));
 
             return Ok(());
@@ -59,9 +56,9 @@ impl Application {
     pub fn create_last_sim_vel_field(&mut self) -> anyhow::Result<SimulationFields> {
         if let Some(sim) = self.state.sim_run_results()
         {
-            if let Some(panels) = self.state.cached_panels() {
+            if let Some(airfoil) = self.state.curr_airfoil() {
                 return Ok(
-                    self.simulation_result_analyzer.velocity_field(panels, sim.gammas.as_ref(), sim.alpha)?
+                    self.simulation_result_analyzer.velocity_field(airfoil.panels(), sim.gammas.as_ref(), sim.alpha)?
                 );
             }
 

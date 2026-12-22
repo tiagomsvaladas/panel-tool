@@ -1,6 +1,7 @@
 use crate::backend::structs::vector2::Vector2;
 use std::hint::cold_path;
 use thiserror::Error;
+use crate::backend::simulation::panel::Panel;
 
 /// TODO: have some form of cord length, for now, normalized airfoils are assumed
 /// (maybe just support normalized airfoils, though invariants need be check)
@@ -14,6 +15,8 @@ use thiserror::Error;
 pub struct Airfoil {
     // Collocation points
     pts: Box<[Vector2]>,
+
+    panels: Box<[Panel]>
 }
 
 #[derive(Debug, Error)]
@@ -45,8 +48,28 @@ impl Airfoil {
         if fst.squared_distance(*lst) > 1e-6 {
             return Err(AirfoilError::UnclosedTrailingEdge);
         }
+        
+        let panels = Self::generate_panels(pts_ref);
 
-        Ok(Self { pts: pts.into() })
+        Ok(Self { pts: pts.into(), panels })
+    }
+
+    /// Auxiliary function to create the panel array with cached values for storing and reuse.
+    #[must_use]
+    fn generate_panels(pts: &[Vector2]) -> Box<[Panel]> {
+        let num_panels = pts.len() - 1;
+        let mut panels: Vec<Panel> = Vec::with_capacity(num_panels);
+
+        let ptr = panels.as_mut_ptr();
+
+        // Create panels
+        (0..num_panels).for_each(|i| unsafe {
+            *ptr.add(i) = Panel::new(pts[i], pts[i + 1])
+        });
+
+        unsafe { panels.set_len(num_panels); }
+
+        panels.into_boxed_slice()
     }
 
     /// Return the number of boundary points.
@@ -57,5 +80,9 @@ impl Airfoil {
     /// Return immutable slice to the points.
     pub fn points(&self) -> &[Vector2] {
         &self.pts
+    }
+    
+    pub fn panels(&self) -> &[Panel] {
+        &self.panels
     }
 }

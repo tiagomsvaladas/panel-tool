@@ -7,24 +7,11 @@ use crate::backend::structs::vector2::Vector2;
 pub struct PanelMethodSolver;
 
 impl PanelMethodSolver {
-    /// Auxiliary function to create the panel array for storing and reuse.
-    #[must_use]
-    pub fn generate_panels(pts: &[Vector2]) -> Box<[Panel]> {
-        let num_panels = pts.len() - 1;
-        let mut panels: Vec<Panel> = Vec::with_capacity(num_panels);
-
-        let ptr = panels.as_mut_ptr();
-
-        // Create panels
-        (0..num_panels).for_each(|i| unsafe {
-            *ptr.add(i) = Panel::new(pts[i], pts[i + 1])
-        });
-
-        unsafe { panels.set_len(num_panels); }
-
-        panels.into_boxed_slice()
-    }
-
+    /// Solve the system of equations.
+    /// The angle of attack describe the freestream velocity, as the system is linear in its intensity.
+    /// The result is a vector of circulations that enforce the no penetration condition of the panels
+    /// and the Kutta condition.
+    /// The first point and last point should be the trailing edge for the Kutta condition.
     #[must_use]
     pub fn solve(panels: &[Panel], alpha: f64) -> SimulationResults {
         let v_inf = Vector2::new(alpha.cos(), alpha.sin());
@@ -62,6 +49,7 @@ impl PanelMethodSolver {
 
 #[cfg(test)]
 mod tests {
+    use crate::backend::structs::airfoil::Airfoil;
     use super::*;
 
     #[test]
@@ -91,7 +79,7 @@ mod tests {
             Vector2::new(1.000000000000000, 0.000000000000000),
         ];
 
-        let panels = PanelMethodSolver::generate_panels(&POINTS);
+        let airfoil = Airfoil::new(POINTS).unwrap();
 
         // Calculated in MATLAB solver for 3º angle of attack
         const PRE_CALC_X: [f64; 21] = [
@@ -118,7 +106,7 @@ mod tests {
             0.235255735983326,
         ];
 
-        let gammas = PanelMethodSolver::solve(panels.as_ref(), 0.052).gammas;
+        let gammas = PanelMethodSolver::solve(airfoil.panels(), 0.052).gammas;
 
         for i in 0..PRE_CALC_X.len() {
             assert!((gammas[i] - PRE_CALC_X[i]).abs() < 1e-1);
