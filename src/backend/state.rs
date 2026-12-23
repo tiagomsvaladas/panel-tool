@@ -1,16 +1,16 @@
 use crate::backend::simulation::simulation_results::SimulationResults;
-use crate::backend::structs::airfoil::Airfoil;
+use crate::backend::structs::airfoil::NormalizedAirfoil;
 
 #[derive(Debug, Default)]
 pub(super) struct State {
-    curr_airfoil: Option<Airfoil>,
+    curr_airfoil: Option<NormalizedAirfoil>,
 
     simulation_results: Option<SimulationResults>,
 }
 
 impl State {
     // region Getters
-    pub fn curr_airfoil(&self) -> Option<&Airfoil> {
+    pub fn curr_airfoil(&self) -> Option<&NormalizedAirfoil> {
         self.curr_airfoil.as_ref()
     }
 
@@ -20,7 +20,7 @@ impl State {
     // endregion
 
     // region Setters
-    pub fn set_curr_airfoil(&mut self, airfoil: Option<Airfoil>) {
+    pub fn set_curr_airfoil(&mut self, airfoil: Option<NormalizedAirfoil>) {
         self.curr_airfoil = airfoil;
     }
 

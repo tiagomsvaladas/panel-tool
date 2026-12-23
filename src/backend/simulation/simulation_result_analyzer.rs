@@ -1,5 +1,5 @@
 use crate::backend::simulation::airfoil_simulation_properties::AirfoilSimulationProperties;
-use crate::backend::structs::airfoil::Airfoil;
+use crate::backend::structs::airfoil::NormalizedAirfoil;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -14,7 +14,7 @@ pub struct SimulationResultAnalyzer;
 impl SimulationResultAnalyzer {
     pub fn calculate_properties(
         &self,
-        airfoil: &Airfoil,
+        airfoil: &NormalizedAirfoil,
         gammas: &[f64],
         alpha: f64,
     ) -> Result<AirfoilSimulationProperties, SimulationResultAnalyzerError> {
@@ -28,7 +28,7 @@ impl SimulationResultAnalyzer {
         let mut cm = 0.0;
 
         // Quarter chord point reference
-        let x_ref = 0.25 * airfoil.chord_length();
+        let x_ref = 0.25;
         let y_ref = 0.0;
 
         // Iterate through all the panels
@@ -53,10 +53,7 @@ impl SimulationResultAnalyzer {
             cm += (mid.y - y_ref) * fx - (mid.x - x_ref) * fy;
         }
 
-        // Final step is divide by the chord length
-        cx /= airfoil.chord_length();
-        cy /= airfoil.chord_length();
-        cm /= airfoil.chord_length() * airfoil.chord_length();
+        // Final step is divide by the chord length, but airfoil is normalized
 
         // Rotate to the flow reference axis
         let cl = cy * alpha.cos() - cx * alpha.sin();
@@ -101,7 +98,7 @@ mod tests {
             Vector2::new(1.000000000000000, 0.000000000000000),
         ];
 
-        let airfoil = Airfoil::new(POINTS).unwrap();
+        let airfoil = NormalizedAirfoil::new(POINTS);
 
         // Calculated in MATLAB solver for 3º angle of attack
         const PRE_CALC_X: [f64; 21] = [

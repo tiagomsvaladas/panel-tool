@@ -1,5 +1,5 @@
 use crate::backend::airfoil_generation::airfoil_generator::AirfoilGenerationError::InvalidNACACode;
-use crate::backend::structs::airfoil::{Airfoil, AirfoilError};
+use crate::backend::structs::airfoil::NormalizedAirfoil;
 use crate::backend::structs::vector2::Vector2;
 use std::f64::consts::PI;
 use std::hint::cold_path;
@@ -19,8 +19,17 @@ pub enum AirfoilGenerationError {
     #[error("Invalid NACA code: {0}.")]
     InvalidNACACode(u16),
 
-    #[error("Failed to meet airfoil invariants: {0}.")]
-    FailedInvariants(#[from] AirfoilError),
+    #[error("Insufficient number of points provided.")]
+    NotEnoughPoints,
+
+    #[error("Not a number coordinate.")]
+    NotFiniteValue,
+
+    #[error("All points are closed in/coincident")]
+    DegenerateGeometry,
+
+    #[error("Airfoil's trailing edge doesn't close (different start and end points).")]
+    UnclosedTrailingEdge,
 }
 
 #[derive(Default, Debug)]
@@ -35,7 +44,7 @@ impl AirfoilGenerator {
         p: f64,
         t: f64,
         num_points: usize,
-    ) -> Result<Airfoil, AirfoilGenerationError> {
+    ) -> Result<NormalizedAirfoil, AirfoilGenerationError> {
         // Invalid generation parameters
         if m < 0.0 || !m.is_finite() {
             return Err(AirfoilGenerationError::InvalidMaxCamber(m));
@@ -46,10 +55,8 @@ impl AirfoilGenerator {
         if m > 0.0 && (p == 0.0 || p == 1.0) || !p.is_finite() {
             return Err(AirfoilGenerationError::InvalidMaxCamberPos(p));
         }
-        if num_points < Airfoil::MIN_POINTS {
-            return Err(AirfoilGenerationError::FailedInvariants(
-                AirfoilError::NotEnoughPoints,
-            ));
+        if num_points < NormalizedAirfoil::MIN_POINTS {
+            return Err(AirfoilGenerationError::NotEnoughPoints);
         }
 
         // Final points
@@ -120,7 +127,7 @@ impl AirfoilGenerator {
             pts.set_len(num_points);
         }
 
-        Ok(Airfoil::new(pts.into_boxed_slice())?)
+        Ok(NormalizedAirfoil::new(pts.into_boxed_slice()))
     }
 
     fn naca_to_mpt(&self, code: u16) -> (f64, f64, f64) {
@@ -139,7 +146,7 @@ impl AirfoilGenerator {
         &self,
         code: u16,
         num_points: usize,
-    ) -> Result<Airfoil, AirfoilGenerationError> {
+    ) -> Result<NormalizedAirfoil, AirfoilGenerationError> {
         if code > 9999 {
             return Err(InvalidNACACode(code));
         }
@@ -147,6 +154,158 @@ impl AirfoilGenerator {
         let (m, p, t) = self.naca_to_mpt(code);
 
         self.generate_from_mpt(m, p, t, num_points)
+    }
+
+    /// Create an Airfoil, taking points passed and normalizing the airfoil and forcing
+    /// its invariants.
+    pub fn generate_from_points(&self, pts: &[Vector2]) -> Result<NormalizedAirfoil, AirfoilGenerationError> {
+        // Check minimum points (trailing edge will be repeated in the end so - 1)
+        if pts.len() < NormalizedAirfoil::MIN_POINTS - 1 {
+            cold_path();
+            return Err(AirfoilGenerationError::NotEnoughPoints);
+        }
+
+        // Check for not finite values
+        if pts.iter().any(|p| !p.x.is_finite() || !p.y.is_finite()) {
+            cold_path();
+            return Err(AirfoilGenerationError::NotFiniteValue);
+        }
+
+        // Allocates the points
+        let mut polygon = pts.to_vec();
+        let (mut p1_idx, mut p2_idx, squared_chord) = Self::find_diameter(&polygon);
+
+        // Since the distance is squared, the epsilon is also ready small
+        if squared_chord <= 1e-12 {
+            cold_path();
+            return Err(AirfoilGenerationError::DegenerateGeometry);
+        }
+
+        let first_point = polygon.first().unwrap();
+        let last_point = polygon.last().unwrap();
+
+        // Check if the polygon is already closed in by having repeated first and last point
+        if first_point.squared_distance(*last_point) <= 1e-6 * squared_chord {
+            // Remove the repeated point, as the trailing edge will close the loop after
+            let idx = polygon.len() - 1;
+
+            // Not enough unique points then, so return early
+            if idx < NormalizedAirfoil::MIN_POINTS - 1 {
+                cold_path();
+                return Err(AirfoilGenerationError::NotEnoughPoints);
+            }
+
+            polygon.pop();
+
+            // If the furthest points were removed, they were one of the repeated points
+            // so just set them to last
+            if p1_idx == idx { p1_idx = 0; }
+            if p2_idx == idx { p2_idx = 0; }
+        }
+
+        // To distinguish p1 and p2 from the leading edge and trailing edge, the bluntness is checked
+        // The leading edge is blunt while the trailing edge is sharp
+        let cos1 = Self::corner_cosine(&polygon, p1_idx);
+        let cos2 = Self::corner_cosine(&polygon, p2_idx);
+
+        // First, if the angles are not the same (check the cosines)
+        let (te_idx, le_idx) = if (cos1 - cos2).abs() > 1e-6 {
+            // The point with the largest cosine is the trailing edge
+            // As a larger (positive cosine) means the edges are making a small angle
+            if cos1 > cos2 { (p1_idx, p2_idx) } else { (p2_idx, p1_idx) }
+        // If the angles are similar, just assume the point with largest x is the trailing edge
+        } else if polygon[p1_idx].x >= polygon[p2_idx].x {
+            (p1_idx, p2_idx)
+        } else { (p2_idx, p1_idx) };
+
+
+        // Put the trailing edge at index 0, as wanted by the invariants
+        let trailing_edge = polygon[te_idx];
+        let leading_edge = polygon[le_idx];
+        polygon.rotate_left(te_idx);
+
+        // Normalize the points
+        let inv_chord = 1.0 / trailing_edge.distance(leading_edge);
+
+        // Local airfoil axis
+        let chord_dir = (trailing_edge - leading_edge) * inv_chord;
+
+        for p in &mut polygon {
+            // Translation centered at the leading angle
+            let px0 = p.x - leading_edge.x;
+            let py0 = p.y - leading_edge.y;
+
+            // Rotation using the basis vector
+            let px1 = px0 * chord_dir.x + py0 * chord_dir.y;
+            let py1 = py0 * chord_dir.x - px0 * chord_dir.y;
+
+            // Scale and write new point
+            *p = Vector2::new(
+                px1 * inv_chord,
+                py1 * inv_chord,
+            );
+        }
+
+        // Push the copy of the trailing edge for the Kutta condition
+        polygon.push(polygon[0]);
+
+        // Check winding with the signed area from the cross product
+        let signed_area: f64 = polygon
+            .windows(2)
+            .map(|w| w[0].x * w[1].y - w[1].x * w[0].y)
+            .sum();
+
+        // Same check for a polygon collapsed into a point
+        if signed_area.abs() <= 1e-12 {
+            cold_path();
+            return Err(AirfoilGenerationError::DegenerateGeometry);
+        }
+
+        // The points are in CW order, reverse
+        if signed_area < 0.0 { polygon.reverse(); }
+
+        // Finally, construct the normalized airfoil
+        Ok(NormalizedAirfoil::new(polygon))
+    }
+
+    /// Returns the indices of the two furthest points, and the squared distance between them.
+    fn find_diameter(pts: &[Vector2]) -> (usize, usize, f64) {
+        let mut furthest = (0, 0, 0.0);
+
+        // O(n^2) loop to find the farthest points based on squared distance
+        for i in 0..pts.len() {
+            for j in (i + 1)..pts.len() {
+                let squared_dist = pts[i].squared_distance(pts[j]);
+
+                // Writes the new indices and the resulting squared distance
+                if squared_dist > furthest.2 {
+                    furthest = (i, j, squared_dist);
+                }
+            }
+        }
+
+        furthest
+    }
+
+    /// Computes the cosine of the interior angle of a point in a closed polygon.
+    fn corner_cosine(polygon: &[Vector2], idx: usize) -> f64 {
+        let n = polygon.len();
+
+        // idx + n - 1 instead of idx - 1 because the idx is unsigned
+        let prev = polygon[(idx + n - 1) % n];
+        let curr = polygon[idx];
+        let next = polygon[(idx + 1) % n];
+
+        // Vectors from curr to prev/next
+        let a = prev - curr;
+        let b = next - curr;
+
+        // Use normalized dot product for the cosine, instead of expensive trig functions
+        let denom = a.norm() * b.norm();
+        if denom <= 1e-15 {
+            return -1.0;
+        }
+        a.dot(b) / denom
     }
 }
 
@@ -169,13 +328,62 @@ mod tests {
 
         // Test generation of airfoils
         assert!(service.generate_from_naca(4412, 4).is_ok());
-        assert!(service.generate_from_naca(4412, 3).is_ok());
+        assert!(service.generate_from_naca(4412, 5).is_ok());
 
         assert!(service.generate_from_naca(0012, 4).is_ok());
-        assert!(service.generate_from_naca(0012, 3).is_ok());
+        assert!(service.generate_from_naca(0012, 5).is_ok());
 
         // Must fail because position of max camber is outside valid range
         assert!(service.generate_from_naca(1012, 4).is_err());
-        assert!(service.generate_from_naca(1012, 3).is_err());
+        assert!(service.generate_from_naca(1012, 5).is_err());
+    }
+
+    #[test]
+    fn importer_test() {
+        // Test combinations of input points and expected output
+        single_test(
+            &[
+                Vector2::new(1.0, 0.0),
+                Vector2::new(0.5, 0.5),
+                Vector2::new(0.0, 0.0),
+                Vector2::new(0.5, -0.5),
+                Vector2::new(1.0, 0.0),
+            ],
+            &[
+                Vector2::new(1.0, 0.0),
+                Vector2::new(0.5, 0.5),
+                Vector2::new(0.0, 0.0),
+                Vector2::new(0.5, -0.5),
+                Vector2::new(1.0, 0.0),
+            ],
+        );
+
+        single_test(
+            &[
+                Vector2::new(0.0, 0.0),
+                Vector2::new(1.0, 1.0),
+                Vector2::new(2.0, 0.0),
+                Vector2::new(1.0, -1.0),
+            ],
+            &[
+                Vector2::new(1.0, 0.0),
+                Vector2::new(0.5, 0.5),
+                Vector2::new(0.0, 0.0),
+                Vector2::new(0.5, -0.5),
+                Vector2::new(1.0, 0.0),
+            ],
+        );
+
+        fn single_test(input : &[Vector2], expected : &[Vector2]) {
+            let service = AirfoilGenerator::default();
+            let airfoil = service.generate_from_points(input).unwrap();
+
+            for i in 0..airfoil.num_points() {
+                let p1 = airfoil.points()[i];
+                let p2 = expected[i];
+                assert_eq!(p1.x, p2.x);
+                assert_eq!(p1.y, p2.y);
+            }
+        }
     }
 }

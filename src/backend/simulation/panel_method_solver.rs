@@ -51,7 +51,7 @@ impl PanelMethodSolver {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::backend::structs::airfoil::Airfoil;
+    use crate::backend::structs::airfoil::NormalizedAirfoil;
 
     #[test]
     fn prototype_test() {
@@ -80,7 +80,7 @@ mod tests {
             Vector2::new(1.000000000000000, 0.000000000000000),
         ];
 
-        let airfoil = Airfoil::new(POINTS).unwrap();
+        let airfoil = NormalizedAirfoil::new(POINTS);
 
         // Calculated in MATLAB solver for 3º angle of attack
         const PRE_CALC_X: [f64; 21] = [

@@ -1,5 +1,5 @@
 use crate::backend::application::Application;
-use crate::backend::structs::airfoil::Airfoil;
+use crate::backend::structs::airfoil::NormalizedAirfoil;
 use crate::backend::structs::vector2::Vector2;
 use egui_plot::{PlotPoint, PlotPoints, Polygon};
 
@@ -108,8 +108,8 @@ impl eframe::App for EguiApplication {
                 // Airfoil plot
                 egui_plot::Plot::new("airfoil")
                     .data_aspect(1.0) // axis equal
-                    .x_axis_label("x")
-                    .y_axis_label("y")
+                    .x_axis_label("x/c")
+                    .y_axis_label("y/c")
                     .allow_drag(false)
                     .show(&mut cols[0], |ui| {
                         // Point slice
@@ -148,7 +148,7 @@ impl eframe::App for EguiApplication {
 
                     cols[1].add(
                         egui::DragValue::new(&mut self.num_points)
-                            .range(Airfoil::MIN_POINTS..=usize::MAX),
+                            .range(NormalizedAirfoil::MIN_POINTS..=usize::MAX),
                     );
                 });
 
