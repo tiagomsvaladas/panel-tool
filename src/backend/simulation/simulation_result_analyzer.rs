@@ -8,11 +8,11 @@ pub enum SimulationResultAnalyzerError {
     MismatchedDimensions,
 }
 
-#[derive(Debug)]
+#[derive(Default, Debug)]
 pub struct SimulationResultAnalyzer;
 
 impl SimulationResultAnalyzer {
-    pub fn calculate_properties(airfoil: &Airfoil, gammas: &[f64], alpha : f64) -> Result<AirfoilSimulationProperties, SimulationResultAnalyzerError> {
+    pub fn calculate_properties(&self, airfoil: &Airfoil, gammas: &[f64], alpha : f64) -> Result<AirfoilSimulationProperties, SimulationResultAnalyzerError> {
         let panels = airfoil.panels();
         if panels.len() + 1 != gammas.len() {return Err(SimulationResultAnalyzerError::MismatchedDimensions); }
 
@@ -120,7 +120,8 @@ mod tests {
             0.235255735983326,
         ];
 
-        let res = SimulationResultAnalyzer::calculate_properties(&airfoil, &PRE_CALC_X, 3.0_f64.to_radians()).unwrap();
+        let res = SimulationResultAnalyzer::default()
+            .calculate_properties(&airfoil, &PRE_CALC_X, 3.0_f64.to_radians()).unwrap();
 
         // D'Alembert's paradox, drag should be vanishing for potential flow
         assert!(res.cd.abs() < 0.05);
@@ -134,6 +135,10 @@ mod tests {
 
     #[test]
     fn general_test() {
+        let generator_service = AirfoilGenerator::default();
+        let solver_service = PanelMethodSolver::default();
+        let analyzer_service = SimulationResultAnalyzer::default();
+        
         for i in -3..=3 {
             let alpha_rad = (i as f64).to_radians();
             for code in 0..=9999 {
@@ -145,10 +150,10 @@ mod tests {
                 // Valid domain for testing the theory
                 if (0.06 < tc && tc < 0.2) && (fc < 0.06) && (0.4 < p && p < 0.6)
                 {
-                    if let Ok(airfoil) = AirfoilGenerator::from_naca(code, 200) {
+                    if let Ok(airfoil) = generator_service.generate_from_naca(code, 200) {
 
-                        let gammas = PanelMethodSolver::solve(airfoil.panels(), alpha_rad);
-                        let res = SimulationResultAnalyzer::calculate_properties(&airfoil, &gammas, alpha_rad).unwrap();
+                        let gammas = solver_service.solve(airfoil.panels(), alpha_rad);
+                        let res = analyzer_service.calculate_properties(&airfoil, &gammas, alpha_rad).unwrap();
 
                         // D'Alembert's paradox, drag should be vanishing for potential flow
                         // Only apply here where there is no weird geometry

@@ -10,7 +10,7 @@ pub enum AirfoilGenerationError {
     #[error("Invalid maximum camber position (must be 0 < p < 1 if m is not 0): {0}.")]
     InvalidMaxCamberPos(f64),
 
-    #[error("Invalid maximum camber (must be be m > 0): {0}.")]
+    #[error("Invalid maximum camber (must be be m >= 0): {0}.")]
     InvalidMaxCamber(f64),
 
     #[error("Invalid maximum thickness (must be t > 0): {0}.")]
@@ -23,16 +23,17 @@ pub enum AirfoilGenerationError {
     FailedInvariants(#[from] AirfoilError),
 }
 
-pub(in crate::backend) struct AirfoilGenerator;
+#[derive(Default, Debug)]
+pub struct AirfoilGenerator;
 
 impl AirfoilGenerator {
     /// Generates a normalized airfoil from the normalized maximum camber, normalized position of the
     /// maximum camber, and the normalized thickness.
-    pub fn from_mpt(
-        m: f64,
-        p: f64,
-        t: f64,
-        num_points: usize,
+    pub fn generate_from_mpt(&self,
+                             m: f64,
+                             p: f64,
+                             t: f64,
+                             num_points: usize,
     ) -> Result<Airfoil, AirfoilGenerationError> {
         // Invalid generation parameters
         if m < 0.0 || !m.is_finite() {
@@ -121,7 +122,7 @@ impl AirfoilGenerator {
         Ok(Airfoil::new(pts.into_boxed_slice())?)
     }
 
-    fn naca_to_mpt(code: u16) -> (f64, f64, f64) {
+    fn naca_to_mpt(&self, code: u16) -> (f64, f64, f64) {
         // Divide by power of ten to move the wanted digit to the ones position
         // Modulo 10 to isolate the digit
         // Convert to float and apply the factor to convert digit to value
@@ -133,39 +134,43 @@ impl AirfoilGenerator {
     }
 
     /// Generates a normalized airfoil from the respective NACA code.
-    pub fn from_naca(code: u16, num_points: usize) -> Result<Airfoil, AirfoilGenerationError> {
+    pub fn generate_from_naca(&self, code: u16, num_points: usize) -> Result<Airfoil, AirfoilGenerationError> {
         if code > 9999 {
             return Err(InvalidNACACode(code));
         }
 
-        let (m, p, t) = Self::naca_to_mpt(code);
+        let (m, p, t) = self.naca_to_mpt(code);
 
-        Self::from_mpt(m, p, t, num_points)
+        self.generate_from_mpt(m, p, t, num_points)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
+    
     #[test]
     fn parameter_test() {
-        assert_eq!(AirfoilGenerator::naca_to_mpt(4412), (0.04, 0.4, 0.12));
-        assert_eq!(AirfoilGenerator::naca_to_mpt(0012), (0.0, 0.0, 0.12));
-        assert_eq!(AirfoilGenerator::naca_to_mpt(1234), (0.01, 0.2, 0.34));
+        let service = AirfoilGenerator::default();
+        
+        assert_eq!(service.naca_to_mpt(4412), (0.04, 0.4, 0.12));
+        assert_eq!(service.naca_to_mpt(0012), (0.0, 0.0, 0.12));
+        assert_eq!(service.naca_to_mpt(1234), (0.01, 0.2, 0.34));
     }
 
     #[test]
     fn generator_test() {
+        let service = AirfoilGenerator::default();
+        
         // Test generation of airfoils
-        assert!(AirfoilGenerator::from_naca(4412, 4).is_ok());
-        assert!(AirfoilGenerator::from_naca(4412, 3).is_ok());
+        assert!(service.generate_from_naca(4412, 4).is_ok());
+        assert!(service.generate_from_naca(4412, 3).is_ok());
 
-        assert!(AirfoilGenerator::from_naca(0012, 4).is_ok());
-        assert!(AirfoilGenerator::from_naca(0012, 3).is_ok());
+        assert!(service.generate_from_naca(0012, 4).is_ok());
+        assert!(service.generate_from_naca(0012, 3).is_ok());
 
         // Must fail because position of max camber is outside valid range
-        assert!(AirfoilGenerator::from_naca(1012, 4).is_err());
-        assert!(AirfoilGenerator::from_naca(1012, 3).is_err());
+        assert!(service.generate_from_naca(1012, 4).is_err());
+        assert!(service.generate_from_naca(1012, 3).is_err());
     }
 }

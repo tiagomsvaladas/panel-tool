@@ -4,6 +4,7 @@ use crate::backend::simulation::panel::Panel;
 use crate::backend::simulation::panel_method::panel_method_helpers::upwash;
 use crate::backend::structs::vector2::Vector2;
 
+#[derive(Default, Debug)]
 pub struct PanelMethodSolver;
 
 impl PanelMethodSolver {
@@ -13,7 +14,7 @@ impl PanelMethodSolver {
     /// and the Kutta condition.
     /// The first point and last point should be the trailing edge for the Kutta condition.
     #[must_use]
-    pub fn solve(panels: &[Panel], alpha: f64) -> Box<[f64]> {
+    pub fn solve(&self, panels: &[Panel], alpha: f64) -> Box<[f64]> {
         let v_inf = Vector2::new(alpha.cos(), alpha.sin());
 
         let num_points = panels.len() + 1;
@@ -105,8 +106,8 @@ mod tests {
             0.837643125243684,
             0.235255735983326,
         ];
-
-        let x = PanelMethodSolver::solve(airfoil.panels(), 3.0_f64.to_radians());
+        
+        let x = PanelMethodSolver::default().solve(airfoil.panels(), 3.0_f64.to_radians());
 
         for i in 0..PRE_CALC_X.len() {
             assert!((x[i] - PRE_CALC_X[i]).abs() < 1e-1);
