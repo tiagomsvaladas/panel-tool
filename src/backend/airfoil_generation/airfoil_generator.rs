@@ -1,36 +1,8 @@
-use crate::backend::airfoil_generation::airfoil_generator::AirfoilGenerationError::InvalidNACACode;
 use crate::backend::structs::airfoil::NormalizedAirfoil;
 use crate::backend::structs::vector2::Vector2;
 use std::f64::consts::PI;
 use std::hint::cold_path;
-use thiserror::Error;
-
-#[derive(Debug, Error)]
-pub enum AirfoilGenerationError {
-    #[error("Invalid maximum camber position (must be 0 < p < 1 if m is not 0): {0}.")]
-    InvalidMaxCamberPos(f64),
-
-    #[error("Invalid maximum camber (must be be m >= 0): {0}.")]
-    InvalidMaxCamber(f64),
-
-    #[error("Invalid maximum thickness (must be t > 0): {0}.")]
-    InvalidThickness(f64),
-
-    #[error("Invalid NACA code: {0}.")]
-    InvalidNACACode(u16),
-
-    #[error("Insufficient number of points provided.")]
-    NotEnoughPoints,
-
-    #[error("Not a number coordinate.")]
-    NotFiniteValue,
-
-    #[error("All points are closed in/coincident")]
-    DegenerateGeometry,
-
-    #[error("Airfoil's trailing edge doesn't close (different start and end points).")]
-    UnclosedTrailingEdge,
-}
+use crate::backend::airfoil_generation::airfoil_generation_error::AirfoilGenerationError;
 
 #[derive(Default, Debug)]
 pub struct AirfoilGenerator;
@@ -148,7 +120,7 @@ impl AirfoilGenerator {
         num_points: usize,
     ) -> Result<NormalizedAirfoil, AirfoilGenerationError> {
         if code > 9999 {
-            return Err(InvalidNACACode(code));
+            return Err(AirfoilGenerationError::InvalidNACACode(code));
         }
 
         let (m, p, t) = self.naca_to_mpt(code);
