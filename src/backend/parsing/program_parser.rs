@@ -1,5 +1,5 @@
 use crate::backend::simulation::simulation_results::SimulationResults;
-use std::io::{Read, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use crate::backend::parsing::parsing_error::ParsingError;
 use crate::backend::structs::vector2::Vector2;
 
@@ -23,40 +23,54 @@ impl Default for ProgramParser {
 }
 
 impl ProgramParser {
-    pub fn read_points(&self, mut reader: impl Read) -> Result<Box<[Vector2]>, ParsingError> {
-        // Read contents of the buffer into a string
-        // [x, y]; [x, y]
-        let mut buffer = String::new();
-        reader.read_to_string(&mut buffer)?;
+    /// Reads a buffer to a vector of points, in Selig or Lednicer format
+    pub fn read_points(&self, reader: impl Read) -> Result<Box<[Vector2]>, ParsingError> {
+        let mut reader = BufReader::new(reader);
+
+        // Skip header
+        let mut header = String::new();
+        reader.read_line(&mut header)?;
 
         // Point storage
         let mut points = Vec::new();
 
-        // [x, y]
-        for raw in buffer.split(self.point_delimiter) {
-            let raw = raw.trim();
-            if raw.is_empty() {
-                continue;
-            }
+        let mut is_first_num_value = true;
 
-            if let Some(str) = raw.strip_circumfix(self.point_open_char, self.point_close_char) {
-                // x, y
-                if let Some((x_str, y_str)) = str.split_once(self.coordinate_delimiter) {
-                    let x : f64 = x_str.trim().parse().map_err(|_| ParsingError::CoordinateParsingError(0))?;
-                    let y : f64 = y_str.trim().parse().map_err(|_| ParsingError::CoordinateParsingError(1))?;
+        let mut line = String::new();
+        while reader.read_line(&mut line)? > 0 {
+            if line.trim().is_empty() { line.clear(); continue }
 
-                    // Append point
-                    points.push(Vector2::new(x, y));
-                } else {
-                    return Err(ParsingError::InvalidCoordinateDelimiter);
-                }
+            let mut parts = line.split_whitespace();
 
+            // Assign X value
+            let x = if let Some(part) = parts.next() {
+                part.parse::<f64>().map_err(|_| ParsingError::CoordinateParsingError(0))?
             } else {
-                return Err(ParsingError::InvalidPointDelimiter);
+                return Err(ParsingError::CoordinateParsingError(0));
+            };
+
+            // Assign Y value
+            let y = if let Some(part) = parts.next() {
+                part.parse::<f64>().map_err(|_| ParsingError::CoordinateParsingError(1))?
+            } else {
+                return Err(ParsingError::CoordinateParsingError(1));
+            };
+
+            // Check for Lednicer metadata
+            if is_first_num_value {
+                is_first_num_value = false;
+
+                // If the first point coordinates are both numbers bigger than 1
+                // this is Lednicer metadata, so skip
+                if x > 1.0 && y > 1.0 {
+                    line.clear();
+                    continue;
+                }
             }
 
+            points.push(Vector2::new(x, y));
+            line.clear();
         }
-
 
         Ok(points.into_boxed_slice())
     }
@@ -126,7 +140,7 @@ mod tests {
     #[test]
     fn point_parsing_test() {
         single_test(
-            "[0, 0]; [3, 5]; [0.5, 13.78]",
+            "TEST\n0 0\n3 5\n0.5 13.78",
             &[
                 Vector2::new(0.0, 0.0),
                 Vector2::new(3.0, 5.0),
@@ -135,9 +149,17 @@ mod tests {
         );
 
         single_test(
-            "[8.1415926535897932384626433832795, 0]",
+            "TEST\n\n0.1415926535897932384626433832795 0\n",
             &[
-                Vector2::new(8.1415926535897932384626433832795, 0.0),
+                Vector2::new(0.1415926535897932384626433832795, 0.0),
+            ]
+        );
+
+        single_test(
+            "TEST\n16.0 16.0\n\n0.1415926535897932384626433832795 0\n\n\n2.0 4.0",
+            &[
+                Vector2::new(0.1415926535897932384626433832795, 0.0),
+                Vector2::new(2.0, 4.0),
             ]
         );
 
@@ -145,6 +167,7 @@ mod tests {
             let service = ProgramParser::default();
             let output = service.read_points(input.as_bytes()).unwrap();
 
+            assert_eq!(output.len(), expected.len());
             for i in 0..output.len() {
                 let p1 = output[i];
                 let p2 = expected[i];
