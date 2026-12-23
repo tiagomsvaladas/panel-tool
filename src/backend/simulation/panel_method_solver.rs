@@ -1,7 +1,7 @@
 use faer::linalg::solvers::Solve;
 use faer::Mat;
 use crate::backend::simulation::panel::Panel;
-use crate::backend::simulation::simulation_results::SimulationResults;
+use crate::backend::simulation::panel_method::panel_method_helpers::upwash;
 use crate::backend::structs::vector2::Vector2;
 
 pub struct PanelMethodSolver;
@@ -13,7 +13,7 @@ impl PanelMethodSolver {
     /// and the Kutta condition.
     /// The first point and last point should be the trailing edge for the Kutta condition.
     #[must_use]
-    pub fn solve(panels: &[Panel], alpha: f64) -> SimulationResults {
+    pub fn solve(panels: &[Panel], alpha: f64) -> Box<[f64]> {
         let v_inf = Vector2::new(alpha.cos(), alpha.sin());
 
         let num_points = panels.len() + 1;
@@ -28,7 +28,7 @@ impl PanelMethodSolver {
             b[(i, 0)] = -v_inf.dot(panels[i].normal());
 
             for j in 0..num_points {
-                a[(i, j)] = crate::backend::simulation::panel_method::panel_method_helpers::upwash(panels, i, j);
+                a[(i, j)] = upwash(panels, i, j);
             }
         }
 
@@ -43,7 +43,7 @@ impl PanelMethodSolver {
 
         // Convert to box
         let vec: Vec<f64> = (0..x.nrows()).map(|i| x[(i, 0)]).collect();
-        SimulationResults::new(alpha, vec.into_boxed_slice())
+        vec.into_boxed_slice()
     }
 }
 
@@ -106,10 +106,10 @@ mod tests {
             0.235255735983326,
         ];
 
-        let gammas = PanelMethodSolver::solve(airfoil.panels(), 0.052).gammas;
+        let x = PanelMethodSolver::solve(airfoil.panels(), 3.0_f64.to_radians());
 
         for i in 0..PRE_CALC_X.len() {
-            assert!((gammas[i] - PRE_CALC_X[i]).abs() < 1e-1);
+            assert!((x[i] - PRE_CALC_X[i]).abs() < 1e-1);
         }
     }
 }

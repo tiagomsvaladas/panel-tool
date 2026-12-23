@@ -1,15 +1,11 @@
 use crate::backend::airfoil_generation::airfoil_generator::AirfoilGenerator;
 use crate::backend::simulation::panel_method_solver::PanelMethodSolver;
-use crate::backend::simulation::simulation_fields::SimulationFields;
-use crate::backend::simulation::simulation_result_analyzer::SimulationResultAnalyzer;
 use crate::backend::state::State;
 use crate::backend::structs::vector2::Vector2;
 
 #[derive(Debug, Default)]
 pub struct Application {
     state: State,
-
-    simulation_result_analyzer : SimulationResultAnalyzer,
 }
 
 impl Application {
@@ -26,7 +22,6 @@ impl Application {
     /// Resets state.
     pub fn reset(&mut self) {
         self.state.set_curr_airfoil(None);
-        self.state.set_sim_run_results(None);
     }
 
     /// Returns a mutable slice for the current airfoil, if there is one, else, returns an empty
@@ -40,12 +35,12 @@ impl Application {
 
     /// Calculates a single simulation with a given angle of attack [rad], and stores the results
     /// in the state.
-    pub fn run_simulation(&mut self, alpha: f64) -> anyhow::Result<()> {
+    pub fn single_run(&mut self, alpha: f64) -> anyhow::Result<()> {
         if let Some(airfoil) = self.state.curr_airfoil() {
-            let results = PanelMethodSolver::solve(airfoil.panels(), alpha);
+            let _gammas = PanelMethodSolver::solve(airfoil.panels(), alpha);
 
             // Store results
-            self.state.set_sim_run_results(Some(results));
+            // self.state.set_sim_run_results(Some(results));
 
             return Ok(());
         }
@@ -53,18 +48,19 @@ impl Application {
         anyhow::bail!("No airfoil created.")
     }
 
-    pub fn create_last_sim_vel_field(&mut self) -> anyhow::Result<SimulationFields> {
-        if let Some(sim) = self.state.sim_run_results()
-        {
-            if let Some(airfoil) = self.state.curr_airfoil() {
-                return Ok(
-                    self.simulation_result_analyzer.velocity_field(airfoil.panels(), sim.gammas.as_ref(), sim.alpha)?
-                );
+    pub fn batch_run(&mut self, alpha_min : f64, alpha_max: f64, num_alphas : usize) -> anyhow::Result<()> {
+        if let Some(airfoil) = self.state.curr_airfoil() {
+            // linspace
+            let step = (alpha_max - alpha_min) / (num_alphas - 1) as f64;
+            for i in 0..num_alphas {
+                let alpha = alpha_min + step * (i as f64);
+
+                let _gammas = PanelMethodSolver::solve(airfoil.panels(), alpha);
             }
 
-            anyhow::bail!("No cached panels for the airfoil.")
+            return Ok(());
         }
 
-        anyhow::bail!("No simulation results.")
+        anyhow::bail!("No airfoil created.")
     }
 }

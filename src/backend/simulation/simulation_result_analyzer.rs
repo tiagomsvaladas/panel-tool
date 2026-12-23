@@ -1,9 +1,6 @@
-use ndarray::{Array1, Array2};
 use thiserror::Error;
-use crate::backend::simulation::panel::Panel;
-use crate::backend::simulation::panel_method::eval_panel;
-use crate::backend::simulation::simulation_fields::SimulationFields;
-use crate::backend::structs::vector2::Vector2;
+use crate::backend::simulation::airfoil_simulation_properties::{AirfoilSimulationProperties};
+use crate::backend::structs::airfoil::Airfoil;
 
 #[derive(Debug, Error)]
 pub enum SimulationResultAnalyzerError {
@@ -12,66 +9,162 @@ pub enum SimulationResultAnalyzerError {
 }
 
 #[derive(Debug)]
-pub(in crate::backend) struct SimulationResultAnalyzer {
-    // Evaluation limits
-    x_min: f64,
-    x_max: f64,
-    y_min: f64,
-    y_max: f64,
+pub struct SimulationResultAnalyzer;
 
-    // Discretization grid length
-    n : usize,
-}
+impl SimulationResultAnalyzer {
+    pub fn calculate_properties(airfoil: &Airfoil, gammas: &[f64], alpha : f64) -> Result<AirfoilSimulationProperties, SimulationResultAnalyzerError> {
+        let panels = airfoil.panels();
+        if panels.len() + 1 != gammas.len() {return Err(SimulationResultAnalyzerError::MismatchedDimensions); }
 
-impl Default for SimulationResultAnalyzer {
-    fn default() -> Self {
-        Self {
-            x_min: -0.5,
-            x_max: 1.5,
-            y_min: -1.0,
-            y_max: 1.0,
-            n: 100,
+        let mut cx = 0.0;
+        let mut cy = 0.0;
+        let mut cm = 0.0;
+
+        // Quarter chord point reference
+        let x_ref = 0.25 * airfoil.chord_length();
+        let y_ref = 0.0;
+
+        // Iterate through all the panels
+        for (i, panel) in panels.iter().enumerate() {
+            let mid = panel.midpoint();
+            let n = panel.normal();
+
+            // Tangential velocity is given by the mean of the circulations
+            let vt = (gammas[i] + gammas[i + 1]) * 0.5;
+
+            // Cp = 1 - vt^2/v_inf^2
+            let cp = 1.0 - vt * vt;
+
+            // Normalized pressure force
+            let fx = -cp * n.x * panel.length();
+            let fy = -cp * n.y * panel.length();
+
+            cx += fx;
+            cy += fy;
+
+            // Corresponding torque
+            cm += (mid.y - y_ref) * fx - (mid.x - x_ref) * fy;
         }
+
+        // Final step is divide by the chord length
+        cx /= airfoil.chord_length();
+        cy /= airfoil.chord_length();
+        cm /= airfoil.chord_length() * airfoil.chord_length();
+
+        // Rotate to the flow reference axis
+        let cl = cy * alpha.cos() - cx * alpha.sin();
+        let cd = cy * alpha.sin() + cx * alpha.cos();
+
+        Ok(AirfoilSimulationProperties::new(cl, cd, cm))
     }
 }
 
-impl SimulationResultAnalyzer {
-    /// Generate the velocity field for the panel method given the panels, their gammas, and the
-    /// freestream angle of attack.
-    #[allow(non_snake_case)]
-    pub fn velocity_field(&self, panels: &[Panel], gammas: &[f64], alpha : f64)
-        -> Result<SimulationFields, SimulationResultAnalyzerError> {
-        if panels.len() + 1 != gammas.len() {return Err(SimulationResultAnalyzerError::MismatchedDimensions)}
+mod tests {
+    use std::f64::consts::PI;
+    use crate::backend::airfoil_generation::airfoil_generator::AirfoilGenerator;
+    use crate::backend::simulation::panel_method_solver::PanelMethodSolver;
+    use crate::backend::structs::vector2::Vector2;
+    use super::*;
 
-        let xs = Array1::linspace(self.x_min, self.x_max, self.n);
-        let ys = Array1::linspace(self.y_min, self.y_max, self.n);
+    #[test]
+    fn prototype_test() {
+        // NACA4412
+        const POINTS : [Vector2; 21] = [
+            Vector2::new(1.000000000000000, -0.000000000000000),
+            Vector2::new(0.975972447358991, 0.006669430878125),
+            Vector2::new(0.905964796345150, 0.024708585164396),
+            Vector2::new(0.796195066321611, 0.049065029459526),
+            Vector2::new(0.656805932225007, 0.073424092184280),
+            Vector2::new(0.501174410102445, 0.091737343498912),
+            Vector2::new(0.343868930454965, 0.098791863511140),
+            Vector2::new(0.200538530575680, 0.088043960752438),
+            Vector2::new(0.088560250691998, 0.062342838903176),
+            Vector2::new(0.019693407908321, 0.030193230389623),
+            Vector2::new(0.0, 0.0),
+            Vector2::new(0.029250075796526, -0.020703966723300),
+            Vector2::new(0.102422754933055, -0.028705551332863),
+            Vector2::new(0.211676217131847, -0.026841135989380),
+            Vector2::new(0.347114075170088, -0.020277451643959),
+            Vector2::new(0.498825589897555, -0.013959565721135),
+            Vector2::new(0.652211062149941, -0.007818442215530),
+            Vector2::new(0.791590185970862, -0.003543118555610),
+            Vector2::new(0.903052198029797, -0.001270545994254),
+            Vector2::new(0.975084068936163, -0.000276714417322),
+            Vector2::new(1.000000000000000, 0.000000000000000),
+        ];
 
-        // Start already with the freestream velocity
-        let (v_inf, u_inf) = alpha.sin_cos();
+        let airfoil = Airfoil::new(POINTS).unwrap();
 
-        // Final velocity field
-        let mut U : Array2<f64> = Array2::zeros((self.n, self.n));
-        let mut V : Array2<f64> = Array2::zeros((self.n, self.n));
+        // Calculated in MATLAB solver for 3º angle of attack
+        const PRE_CALC_X: [f64; 21] = [
+            -0.235255735983326,
+            -0.915106278931551,
+            -1.048111001567855,
+            -1.145842153653364,
+            -1.230724127666119,
+            -1.312073392952124,
+            -1.406656459748022,
+            -1.453470063250669,
+            -1.455337877982636,
+            -1.441096323012965,
+            -0.456818210490459,
+            0.826731600250075,
+            0.928776828838698,
+            0.923953266765196,
+            0.907562897692639,
+            0.909998011149350,
+            0.901560051420955,
+            0.894202934712265,
+            0.881680721697775,
+            0.837643125243684,
+            0.235255735983326,
+        ];
 
-        // Since potential flow follows Laplace's equation, the contributions of the vortex sheets
-        // can be added individually
-        // Iterate through both matrices with mut refs to their values
-        ndarray::azip!((index (i, j), u in &mut U, v in &mut V) {
-            let point = Vector2::new(xs[i], ys[j]);
+        let res = SimulationResultAnalyzer::calculate_properties(&airfoil, &PRE_CALC_X, 3.0_f64.to_radians()).unwrap();
 
-            // Accumulate the velocity of each panel
-            let (vx, vy) = panels
-                .iter()
-                .zip(gammas.windows(2))
-                .fold((u_inf, v_inf), |(acc_u, acc_y), (panel, g)| {
-                    let vel = eval_panel(panel, point, g[0], g[1]);
-                    (acc_u + vel.x, acc_y + vel.y)
-                });
+        // D'Alembert's paradox, drag should be vanishing for potential flow
+        assert!(res.cd.abs() < 0.05);
 
-            *u = vx;
-            *v = vy;
-        });
+        // at this angle of attack, a pitching coefficient of 0.8 is expected
+        assert!((res.cl - 0.8).abs() < 0.1);
 
-        Ok(SimulationFields::new(xs, ys, U, V))
+        // at this angle of attack, a pitching coefficient of -0.11 is expected
+        assert!((res.cm + 0.11).abs() < 0.05);
+    }
+
+    #[test]
+    fn general_test() {
+        for i in -3..=3 {
+            let alpha_rad = (i as f64).to_radians();
+            for code in 0..=9999 {
+                // Joukowski-theory
+                let tc = (code % 100) as f64 / 100.0; // t/c
+                let fc = ((code / 1000) % 10) as f64 / 100.0; // f/c
+                let p = ((code / 100) % 10) as f64 / 10.0; // p/c
+
+                // Valid domain for testing the theory
+                if (0.06 < tc && tc < 0.2) && (fc < 0.06) && (0.4 < p && p < 0.6)
+                {
+                    if let Ok(airfoil) = AirfoilGenerator::from_naca(code, 200) {
+
+                        let gammas = PanelMethodSolver::solve(airfoil.panels(), alpha_rad);
+                        let res = SimulationResultAnalyzer::calculate_properties(&airfoil, &gammas, alpha_rad).unwrap();
+
+                        // D'Alembert's paradox, drag should be vanishing for potential flow
+                        // Only apply here where there is no weird geometry
+                        assert!(res.cd.abs() < 0.05);
+
+                        let beta = 2.0 * fc;
+
+                        let cl = 2.0 * PI * (1.0 + 0.77 * tc) * (alpha_rad + beta).sin();
+
+                        // Theory isn't the best formula so a wider interval is considered
+                        assert!((res.cl - cl).abs() < 0.1);
+                    }
+                }
+            }
+        }
+
+
     }
 }
