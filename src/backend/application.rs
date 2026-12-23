@@ -1,7 +1,7 @@
 use crate::backend::airfoil_generation::airfoil_generator::AirfoilGenerator;
+use crate::backend::parsing::program_parser::ProgramParser;
 use crate::backend::simulation::panel_method_solver::PanelMethodSolver;
 use crate::backend::simulation::simulation_result_analyzer::SimulationResultAnalyzer;
-use crate::backend::simulation::simulation_result_writer::SimulationResultsWriter;
 use crate::backend::simulation::simulation_results::SimulationResults;
 use crate::backend::state::State;
 use crate::backend::structs::vector2::Vector2;
@@ -9,11 +9,11 @@ use crate::backend::structs::vector2::Vector2;
 #[derive(Debug, Default)]
 pub struct Application {
     state: State,
-
+    
+    program_parser: ProgramParser,
     airfoil_generator: AirfoilGenerator,
     panel_method_solver: PanelMethodSolver,
     simulation_analyzer: SimulationResultAnalyzer,
-    results_writer: SimulationResultsWriter,
 }
 
 impl Application {
@@ -108,7 +108,7 @@ impl Application {
     /// This can be used to save to a file.
     pub fn save_results_to_buffer(&self, buffer: &mut Vec<u8>) -> anyhow::Result<()> {
         if let Some(result) = self.state.simulation_results() {
-            self.results_writer.write_results(buffer, result)?;
+            self.program_parser.write_results(buffer, result)?;
 
             return Ok(());
         }
