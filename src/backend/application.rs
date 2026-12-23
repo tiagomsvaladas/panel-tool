@@ -9,7 +9,7 @@ use crate::backend::structs::vector2::Vector2;
 #[derive(Debug, Default)]
 pub struct Application {
     state: State,
-    
+
     program_parser: ProgramParser,
     airfoil_generator: AirfoilGenerator,
     panel_method_solver: PanelMethodSolver,
@@ -28,6 +28,19 @@ impl Application {
 
         Ok(())
     }
+
+    pub fn airfoil_from_file(&mut self, buffer: &[u8]) -> anyhow::Result<()> {
+        let points = self.program_parser.read_points(buffer)?;
+
+        let airfoil = self
+            .airfoil_generator
+            .generate_from_points(points.as_ref())?;
+        
+        self.state.set_curr_airfoil(Some(airfoil));
+        
+        Ok(())
+    }
+
 
     /// Resets state.
     pub fn reset(&mut self) {

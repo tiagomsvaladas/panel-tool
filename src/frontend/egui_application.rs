@@ -1,3 +1,4 @@
+use std::sync::mpsc::{Sender, Receiver, channel};
 use crate::backend::application::Application;
 use crate::backend::structs::airfoil::NormalizedAirfoil;
 use crate::backend::structs::vector2::Vector2;
@@ -18,6 +19,9 @@ pub struct EguiApplication {
     naca_code: u16,
     num_points: usize,
 
+    airfoil_file_tx: Sender<Vec<u8>>,
+    airfoil_file_rx: Receiver<Vec<u8>>,
+
     // Freestream
     angle_of_attack: f64, // degrees
 
@@ -30,12 +34,16 @@ pub struct EguiApplication {
 
 impl Default for EguiApplication {
     fn default() -> Self {
+        let (airfoil_file_tx, airfoil_file_rx) = channel();
+
         Self {
             app: Application::default(),
             last_error_message: None,
             naca_code: 4412,
             num_points: 100,
 
+            airfoil_file_tx,
+            airfoil_file_rx,
             angle_of_attack: 3.0,
 
             min_alpha: -3.0,
@@ -102,6 +110,12 @@ impl EguiApplication {
 
 impl eframe::App for EguiApplication {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        // Check if user opened a file for an airfoil
+        if let Ok(bytes) = self.airfoil_file_rx.try_recv() {
+            let res = self.app.airfoil_from_file(bytes.as_slice());
+            self.catch_error(res);
+        }
+
         egui::CentralPanel::default().show(ui, |ui| {
             // Divide the UI into the plot view and property view
             ui.columns(2, |cols| {
@@ -152,14 +166,32 @@ impl eframe::App for EguiApplication {
                     );
                 });
 
-                ui.columns(2, |cols| {
+                ui.columns(3, |cols| {
+                    if cols[0].button("Open...").clicked() {
+                        let tx = self.airfoil_file_tx.clone();
+                        let ctx = cols[0].ctx().clone();
+
+                        let task = rfd::AsyncFileDialog::new()
+                            .pick_file();
+
+                        execute(async move {
+                            if let Some(file) = task.await {
+                                let bytes = file.read().await;
+
+                                // Sends the bytes to the single receiver
+                                let _ = tx.send(bytes);
+                                ctx.request_repaint();
+                            }
+                        });
+                    }
+
                     // Drop the airfoil (application call)
-                    if cols[0].button("Clear").clicked() {
+                    if cols[1].button("Clear").clicked() {
                         self.app.reset();
                     }
 
                     // Generate button (application call)
-                    if cols[1].button("Generate").clicked() {
+                    if cols[2].button("Generate").clicked() {
                         let res = self
                             .app
                             .airfoil_from_naca_code(self.naca_code, self.num_points);
