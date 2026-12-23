@@ -38,7 +38,7 @@ impl AirfoilGenerator {
         if m < 0.0 || !m.is_finite() {
             return Err(AirfoilGenerationError::InvalidMaxCamber(m));
         }
-        if t < 0.0 || !t.is_finite() {
+        if t <= 0.0 || !t.is_finite() {
             return Err(AirfoilGenerationError::InvalidThickness(t));
         }
         if m > 0.0 && (p == 0.0 || p == 1.0) || !p.is_finite() {

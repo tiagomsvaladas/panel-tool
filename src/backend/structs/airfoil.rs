@@ -16,7 +16,9 @@ pub struct Airfoil {
     // Collocation points
     pts: Box<[Vector2]>,
 
-    panels: Box<[Panel]>
+    panels: Box<[Panel]>,
+    
+    chord_length: f64,
 }
 
 #[derive(Debug, Error)]
@@ -51,7 +53,7 @@ impl Airfoil {
         
         let panels = Self::generate_panels(pts_ref);
 
-        Ok(Self { pts: pts.into(), panels })
+        Ok(Self { pts: pts.into(), panels, chord_length: 1.0 })
     }
 
     /// Auxiliary function to create the panel array with cached values for storing and reuse.
@@ -84,5 +86,9 @@ impl Airfoil {
     
     pub fn panels(&self) -> &[Panel] {
         &self.panels
+    }
+    
+    pub fn chord_length(&self) -> f64 {
+        self.chord_length
     }
 }

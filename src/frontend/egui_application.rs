@@ -1,16 +1,12 @@
 use crate::backend::application::Application;
 use crate::backend::structs::airfoil::Airfoil;
 use crate::backend::structs::vector2::Vector2;
-use egui_plot::{Arrows, PlotImage, PlotPoint, PlotPoints, Polygon};
-use std::f64::consts::PI;
-use crate::frontend::field_plot_cache::FieldPlotCache;
+use egui_plot::{PlotPoint, PlotPoints, Polygon};
 
 pub struct EguiApplication {
     app: Application,
 
     last_error_message: Option<String>,
-
-    plot_cache: Option<FieldPlotCache>,
 
     // Airfoil
     naca_code: u16,
@@ -18,10 +14,6 @@ pub struct EguiApplication {
 
     // Freestream
     angle_of_attack: f64, // degrees
-
-    // Plot parameters
-    vector_scale: f64,
-    vector_stride: usize,
 }
 
 impl Default for EguiApplication {
@@ -29,15 +21,10 @@ impl Default for EguiApplication {
         Self {
             app: Application::default(),
             last_error_message: None,
-            plot_cache: None,
-
             naca_code: 4412,
             num_points: 100,
 
             angle_of_attack: 3.0,
-
-            vector_scale: 0.1,
-            vector_stride: 4,
         }
     }
 }
@@ -52,10 +39,6 @@ impl EguiApplication {
         if let Err(err) = result {
             self.last_error_message = Some(format!("{}", err));
         }
-    }
-
-    pub fn set_error(&mut self, err: anyhow::Error) {
-        self.last_error_message = Some(format!("{}", err));
     }
 
     /// Auxiliary function for zero cost conversion from Point to PlotPoints.
@@ -111,24 +94,6 @@ impl eframe::App for EguiApplication {
                     .default_x_bounds(-0.5, 1.5)
                     .allow_drag(false)
                     .show(&mut cols[0], |ui| {
-                        if let Some(cache) = &self.plot_cache {
-                            ui.image(PlotImage::new(
-                                "pressure_coefficient",
-                                cache.texture.id(),
-                                cache.center,
-                                cache.size,
-                            ));
-
-                            let arrows = Arrows::new(
-                                "velocity_field",
-                                PlotPoints::new(cache.points.clone()),
-                                PlotPoints::new(cache.points_with_vector.clone()),
-                            )
-                                .color(egui::Color32::WHITE);
-
-                            ui.arrows(arrows);
-                        }
-
                         // Point slice
                         let pts = self.app.get_curr_airfoil_points();
 
@@ -171,7 +136,6 @@ impl eframe::App for EguiApplication {
                     // Drop the airfoil (application call)
                     if cols[0].button("Clear").clicked() {
                         self.app.reset();
-                        self.plot_cache = None;
                     }
 
                     // Generate button (application call)
@@ -197,44 +161,10 @@ impl eframe::App for EguiApplication {
                 cols[1].separator();
 
                 if cols[1].button("Run simulation").clicked() {
-                    let res = self.app.run_simulation(self.angle_of_attack * PI / 180.0);
-
-                    // Request results
-                    if res.is_ok() {
-                        let res = self.app.create_last_sim_vel_field();
-
-                        match res {
-                            Ok(fields) => {
-                                self.plot_cache = Some(FieldPlotCache::new(cols[1].ctx(), fields, self.vector_scale, self.vector_stride));
-                            }
-                            Err(err) => {self.set_error(err);}
-                        }
-
-                    }
+                    let res = self.app.single_run(self.angle_of_attack.to_radians());
 
                     self.catch_error(res);
                 }
-
-                cols[1].separator();
-                cols[1].heading("Plot parameters");
-
-                cols[1].columns(2, |cols| {
-                    cols[0].label("Vector scale:");
-
-                    cols[1].add(
-                        egui::DragValue::new(&mut self.vector_scale)
-                            .speed(0.005)
-                            .range(0.001..=5.0),
-                    );
-                });
-
-                cols[1].columns(2, |cols| {
-                    cols[0].label("Vector stride:");
-
-                    cols[1].add(
-                        egui::DragValue::new(&mut self.vector_stride).range(1..=64),
-                    );
-                });
 
                 cols[1].separator();
             });
