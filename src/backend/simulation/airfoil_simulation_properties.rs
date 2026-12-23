@@ -1,4 +1,4 @@
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct AirfoilSimulationProperties {
     pub cl : f64,
     pub cd : f64,

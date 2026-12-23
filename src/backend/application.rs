@@ -1,5 +1,8 @@
 use crate::backend::airfoil_generation::airfoil_generator::AirfoilGenerator;
 use crate::backend::simulation::panel_method_solver::PanelMethodSolver;
+use crate::backend::simulation::simulation_result_analyzer::SimulationResultAnalyzer;
+use crate::backend::simulation::simulation_result_writer::SimulationResultsWriter;
+use crate::backend::simulation::simulation_results::SimulationResults;
 use crate::backend::state::State;
 use crate::backend::structs::vector2::Vector2;
 
@@ -37,10 +40,16 @@ impl Application {
     /// in the state.
     pub fn single_run(&mut self, alpha: f64) -> anyhow::Result<()> {
         if let Some(airfoil) = self.state.curr_airfoil() {
-            let _gammas = PanelMethodSolver::solve(airfoil.panels(), alpha);
+            let gammas = PanelMethodSolver::solve(airfoil.panels(), alpha);
+
+            // This shouldn't return an error
+            let properties =
+                SimulationResultAnalyzer::calculate_properties(airfoil, gammas.as_ref(), alpha)?;
+
+            let results = SimulationResults::from_single(airfoil.points(), alpha, properties, gammas);
 
             // Store results
-            // self.state.set_sim_run_results(Some(results));
+            self.state.set_simulation_results(Some(results));
 
             return Ok(());
         }
@@ -48,19 +57,45 @@ impl Application {
         anyhow::bail!("No airfoil created.")
     }
 
+    /// Executes a simulation for various angles of attack [rad] from alpha_min to alpha_max
+    /// with num_alphas values.
     pub fn batch_run(&mut self, alpha_min : f64, alpha_max: f64, num_alphas : usize) -> anyhow::Result<()> {
         if let Some(airfoil) = self.state.curr_airfoil() {
+            let mut results = SimulationResults::new(airfoil.points(), num_alphas);
+
             // linspace
             let step = (alpha_max - alpha_min) / (num_alphas - 1) as f64;
             for i in 0..num_alphas {
                 let alpha = alpha_min + step * (i as f64);
 
-                let _gammas = PanelMethodSolver::solve(airfoil.panels(), alpha);
+                let gammas = PanelMethodSolver::solve(airfoil.panels(), alpha);
+
+                // This shouldn't return an error
+                let properties =
+                    SimulationResultAnalyzer::calculate_properties(airfoil, gammas.as_ref(), alpha)?;
+
+                // Fill results
+                results.set(i, alpha, properties, gammas.as_ref());
             }
+
+            // Store results
+            self.state.set_simulation_results(Some(results));
 
             return Ok(());
         }
 
         anyhow::bail!("No airfoil created.")
+    }
+
+    /// Saves the results of the last simulation to a memory buffer.
+    /// This can be used to save to a file.
+    pub fn save_results_to_buffer(&self, mut buffer: &mut Vec<u8>) -> anyhow::Result<()> {
+        if let Some(result) = self.state.simulation_results() {
+            SimulationResultsWriter::write_results(&mut buffer, &result)?;
+
+            return Ok(());
+        }
+
+        anyhow::bail!("No simulation ran yet.")
     }
 }

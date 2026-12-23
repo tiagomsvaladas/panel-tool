@@ -12,14 +12,16 @@ eframe = "0.38.1"
 egui = "0.38.1"
 egui_plot = "0.39.0"
 faer = { version = "0.24.4", default-features = false, features = ["std"] }
+rfd = "0.18.0"
 thiserror = "2.0.21"
 
 # Native App only dependencies
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 faer = { version = "0.24.4", default-features = false, features = ["rayon"] }
+futures = "0.3"
 
 # Web App only dependencies
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen-futures = "0.4.50"
 web-sys = "0.3.70"
-getrandom = { version = "0.3", features = ["wasm_js"] }
+getrandom = { version = "0.4.4", features = ["wasm_js"] }

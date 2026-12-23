@@ -219,7 +219,26 @@ impl eframe::App for EguiApplication {
                     self.catch_error(res);
                 }
 
-                if ui.button("Save results to file").clicked() {}
+                if ui.button("Save results to file").clicked() {
+                    let mut buffer: Vec<u8> = Vec::new();
+
+                    let res = self.app.save_results_to_buffer(&mut buffer);
+
+                    // Initiate file write in async (this is because of the web build)
+                    if res.is_ok() {
+                        let task = rfd::AsyncFileDialog::new()
+                            .set_file_name("results.txt")
+                            .save_file();
+
+                        execute(async move {
+                            if let Some(file) = task.await {
+                                let _ = file.write(&buffer).await;
+                            }
+                        });
+                    }
+
+                    self.catch_error(res);
+                }
 
                 ui.separator();
             });
@@ -227,4 +246,14 @@ impl eframe::App for EguiApplication {
             self.error_dialog(ui);
         });
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn execute<F: Future<Output = ()> + Send + 'static>(f: F) {
+    std::thread::spawn(move || futures::executor::block_on(f));
+}
+
+#[cfg(target_arch = "wasm32")]
+fn execute<F: Future<Output = ()> + 'static>(f: F) {
+    wasm_bindgen_futures::spawn_local(f);
 }
