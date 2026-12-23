@@ -3,6 +3,12 @@ use crate::backend::structs::airfoil::Airfoil;
 use crate::backend::structs::vector2::Vector2;
 use egui_plot::{PlotPoint, PlotPoints, Polygon};
 
+#[derive(PartialEq)]
+enum SimulationMode {
+    Single,
+    Batch
+}
+
 pub struct EguiApplication {
     app: Application,
 
@@ -14,6 +20,12 @@ pub struct EguiApplication {
 
     // Freestream
     angle_of_attack: f64, // degrees
+
+    min_alpha: f64, // degrees
+    max_alpha: f64, // degrees
+    num_alpha: usize,
+
+    selected_sim_mode: SimulationMode,
 }
 
 impl Default for EguiApplication {
@@ -25,6 +37,12 @@ impl Default for EguiApplication {
             num_points: 100,
 
             angle_of_attack: 3.0,
+
+            min_alpha: -3.0,
+            max_alpha: 3.0,
+            num_alpha: 10,
+
+            selected_sim_mode: SimulationMode::Single,
         }
     }
 }
@@ -85,13 +103,13 @@ impl EguiApplication {
 impl eframe::App for EguiApplication {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         egui::CentralPanel::default().show(ui, |ui| {
+            // Divide the UI into the plot view and property view
             ui.columns(2, |cols| {
                 // Airfoil plot
                 egui_plot::Plot::new("airfoil")
                     .data_aspect(1.0) // axis equal
-                    .x_axis_label("x/c")
-                    .y_axis_label("y/c")
-                    .default_x_bounds(-0.5, 1.5)
+                    .x_axis_label("x")
+                    .y_axis_label("y")
                     .allow_drag(false)
                     .show(&mut cols[0], |ui| {
                         // Point slice
@@ -109,10 +127,12 @@ impl eframe::App for EguiApplication {
                         ui.polygon(polygon);
                     });
 
-                // Control panel for airfoil parameters
-                cols[1].heading("Airfoil parameters");
+                let ui = &mut cols[1];
 
-                cols[1].columns(2, |cols| {
+                // region Control panel for airfoil parameters
+                ui.heading("Airfoil parameters");
+
+                ui.columns(2, |cols| {
                     cols[0].label("4-Digit NACA code:");
 
                     // Formatter to have always 4 digits
@@ -123,7 +143,7 @@ impl eframe::App for EguiApplication {
                     );
                 });
 
-                cols[1].columns(2, |cols| {
+                ui.columns(2, |cols| {
                     cols[0].label("Number of points:");
 
                     cols[1].add(
@@ -132,7 +152,7 @@ impl eframe::App for EguiApplication {
                     );
                 });
 
-                cols[1].columns(2, |cols| {
+                ui.columns(2, |cols| {
                     // Drop the airfoil (application call)
                     if cols[0].button("Clear").clicked() {
                         self.app.reset();
@@ -147,26 +167,61 @@ impl eframe::App for EguiApplication {
                         self.catch_error(res);
                     }
                 });
+                // endregion
 
-                cols[1].separator();
-                // Control panel for freestream
-                cols[1].heading("Freestream parameters");
+                ui.separator();
 
-                cols[1].columns(2, |cols| {
-                    cols[0].label("Angle of attack (deg):");
+                // region Control panel for the simulation
+                ui.heading("Simulation parameters");
 
-                    cols[1].add(egui::DragValue::new(&mut self.angle_of_attack).range(-180.0..=180.0));
+                ui.horizontal(|ui| {
+                    ui.radio_value(&mut self.selected_sim_mode, SimulationMode::Single, "Single");
+                    ui.radio_value(&mut self.selected_sim_mode, SimulationMode::Batch, "Batch");
                 });
 
-                cols[1].separator();
+                match self.selected_sim_mode {
+                    SimulationMode::Single => {
+                        ui.columns(2, |cols| {
+                            cols[0].label("Angle of attack (deg):");
 
-                if cols[1].button("Run simulation").clicked() {
-                    let res = self.app.single_run(self.angle_of_attack.to_radians());
+                            cols[1].add(egui::DragValue::new(&mut self.angle_of_attack).range(-180.0..=180.0));
+                        });
+                    }
+                    SimulationMode::Batch => {
+                        ui.columns(2, |cols| {
+                            cols[0].label("Minimum angle of attack (deg):");
+
+                            cols[1].add(egui::DragValue::new(&mut self.min_alpha).range(-180.0..=180.0));
+                        });
+
+                        ui.columns(2, |cols| {
+                            cols[0].label("Maximum angle of attack (deg):");
+
+                            cols[1].add(egui::DragValue::new(&mut self.max_alpha).range(-180.0..=180.0));
+                        });
+
+                        ui.columns(2, |cols| {
+                            cols[0].label("Number of angles of attack:");
+
+                            cols[1].add(egui::DragValue::new(&mut self.num_alpha).range(0..=usize::MAX));
+                        });
+                    }
+                }
+                // endregion
+
+                if ui.button("Run simulation").clicked() {
+                    let res = match self.selected_sim_mode {
+                        SimulationMode::Single => self.app.single_run(self.angle_of_attack.to_radians()),
+                        SimulationMode::Batch => self.app.batch_run(
+                            self.min_alpha.to_radians(), self.max_alpha.to_radians(), self.num_points),
+                    };
 
                     self.catch_error(res);
                 }
 
-                cols[1].separator();
+                if ui.button("Save results to file").clicked() {}
+
+                ui.separator();
             });
 
             self.error_dialog(ui);
