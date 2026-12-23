@@ -88,12 +88,11 @@ impl ProgramParser {
         )?;
         writeln!(writer, "alpha, Cl, Cd, Cm")?;
 
-        for i in 0..results.num_alphas() {
-            let prop = &results.props[i];
+        for (alpha, prop) in results {
             writeln!(
                 writer,
                 "{:.3}, {:.3}, {:.3}, {:.3}",
-                results.alphas[i].to_degrees(),
+                alpha.to_degrees(),
                 prop.cl,
                 prop.cd,
                 prop.cm

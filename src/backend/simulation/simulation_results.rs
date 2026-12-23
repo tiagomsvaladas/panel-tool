@@ -1,3 +1,5 @@
+use std::iter::{Map, Zip};
+use std::slice::Iter;
 use crate::backend::simulation::airfoil_simulation_properties::AirfoilSimulationProperties;
 use crate::backend::structs::vector2::Vector2;
 
@@ -68,5 +70,20 @@ impl SimulationResults {
         let end = start + self.points.len();
 
         self.gammas[start..end].copy_from_slice(gammas);
+    }
+}
+
+impl<'a> IntoIterator for &'a SimulationResults {
+    type Item = (f64, &'a AirfoilSimulationProperties);
+    type IntoIter = Map<
+        Zip<Iter<'a, f64>, Iter<'a, AirfoilSimulationProperties>>,
+        fn((&'a f64, &'a AirfoilSimulationProperties)) -> (f64, &'a AirfoilSimulationProperties),
+    >;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.alphas
+            .iter()
+            .zip(self.props.iter())
+            .map(|(alpha, prop)| (*alpha, prop))
     }
 }

@@ -47,13 +47,17 @@ impl Application {
         self.state.set_curr_airfoil(None);
     }
 
-    /// Returns a mutable slice for the current airfoil, if there is one, else, returns an empty
-    /// slice.
-    pub fn get_curr_airfoil_points(&self) -> &[Vector2] {
+    /// Returns an option containing a mutable slice for the current airfoil.
+    pub fn get_airfoil_points(&self) -> Option<&[Vector2]> {
         self.state
             .curr_airfoil()
             .map(|airfoil| airfoil.points())
-            .unwrap_or(&[])
+    }
+
+    /// Returns an option containing the reference to the last simulation results.
+    pub fn get_simulation_results(&self) -> Option<&SimulationResults> {
+        self.state
+            .simulation_results()
     }
 
     /// Calculates a single simulation with a given angle of attack [rad], and stores the results

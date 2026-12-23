@@ -1,8 +1,12 @@
 use std::sync::mpsc::{Sender, Receiver, channel};
+use egui::{Align, Color32, FontId, TextFormat, TextStyle};
+use egui::text::LayoutJob;
+use egui_extras::{Column, TableBuilder};
 use crate::backend::application::Application;
 use crate::backend::structs::airfoil::NormalizedAirfoil;
 use crate::backend::structs::vector2::Vector2;
 use egui_plot::{PlotPoint, PlotPoints, Polygon};
+use crate::frontend::simulated_results_cache::SimulationResultsCache;
 
 #[derive(PartialEq)]
 enum SimulationMode {
@@ -30,6 +34,8 @@ pub struct EguiApplication {
     num_alpha: usize,
 
     selected_sim_mode: SimulationMode,
+
+    simulation_cache: Option<SimulationResultsCache>,
 }
 
 impl Default for EguiApplication {
@@ -51,12 +57,16 @@ impl Default for EguiApplication {
             num_alpha: 10,
 
             selected_sim_mode: SimulationMode::Single,
+            simulation_cache: None,
         }
     }
 }
 
 impl EguiApplication {
     pub fn new(_cc: &eframe::CreationContext<'_>) -> Self {
+        // Default scaling is minuscule...
+        _cc.egui_ctx.set_zoom_factor(1.15);
+
         Self::default()
     }
 
@@ -81,6 +91,40 @@ impl EguiApplication {
         PlotPoints::Borrowed(pts)
     }
 
+    /// Label with subscript character
+    fn subscript_label(ui: &mut egui::Ui, base: &str, sub: &str) {
+        let base_font = TextStyle::Body.resolve(ui.style());
+        let sub_font = FontId::new(base_font.size * 0.72, base_font.family.clone());
+        let color = ui.visuals().text_color();
+
+        let mut job = LayoutJob::default();
+        job.append(
+            base,
+            0.0,
+            TextFormat {
+                font_id: base_font,
+                color,
+                valign: Align::Center,
+                ..Default::default()
+            },
+        );
+        job.append(
+            sub,
+            0.0,
+            TextFormat {
+                font_id: sub_font,
+                color: Color32::TRANSPARENT,
+                valign: Align::BOTTOM,
+                ..Default::default()
+            },
+        );
+
+        job.sections[1].format.color = color;
+
+        ui.label(job);
+    }
+
+    /// UI for display the error dialog if an error occurred, and dismiss it.
     fn error_dialog(&mut self, ui: &mut egui::Ui) {
         if self.last_error_message.is_some() {
             let mut open = true;
@@ -127,18 +171,18 @@ impl eframe::App for EguiApplication {
                     .allow_drag(false)
                     .show(&mut cols[0], |ui| {
                         // Point slice
-                        let pts = self.app.get_curr_airfoil_points();
+                        if let Some(pts) = self.app.get_airfoil_points() {
+                            // PlotPoint slice
+                            let plot_pts = Self::points_to_plot_points(pts);
 
-                        // PlotPoint slice
-                        let plot_pts = Self::points_to_plot_points(pts);
+                            // Airfoil polygon
+                            let polygon = Polygon::new("Airfoil", plot_pts)
+                                .width(0.0)
+                                .fill_color(Color32::from_rgb(100, 150, 230));
 
-                        // Airfoil polygon
-                        let polygon = Polygon::new("Airfoil", plot_pts)
-                            .width(0.0)
-                            .fill_color(egui::Color32::from_rgb(100, 150, 250));
-
-                        // Draw
-                        ui.polygon(polygon);
+                            // Draw
+                            ui.polygon(polygon);
+                        }
                     });
 
                 let ui = &mut cols[1];
@@ -188,6 +232,7 @@ impl eframe::App for EguiApplication {
                     // Drop the airfoil (application call)
                     if cols[1].button("Clear").clicked() {
                         self.app.reset();
+                        self.simulation_cache = None;
                     }
 
                     // Generate button (application call)
@@ -218,7 +263,7 @@ impl eframe::App for EguiApplication {
                 match self.selected_sim_mode {
                     SimulationMode::Single => {
                         ui.columns(2, |cols| {
-                            cols[0].label("Angle of attack (deg):");
+                            cols[0].label("Angle of attack [deg]:");
 
                             cols[1].add(
                                 egui::DragValue::new(&mut self.angle_of_attack)
@@ -228,7 +273,7 @@ impl eframe::App for EguiApplication {
                     }
                     SimulationMode::Batch => {
                         ui.columns(2, |cols| {
-                            cols[0].label("Minimum angle of attack (deg):");
+                            cols[0].label("Minimum angle of attack [deg]:");
 
                             cols[1].add(
                                 egui::DragValue::new(&mut self.min_alpha).range(-180.0..=180.0),
@@ -236,7 +281,7 @@ impl eframe::App for EguiApplication {
                         });
 
                         ui.columns(2, |cols| {
-                            cols[0].label("Maximum angle of attack (deg):");
+                            cols[0].label("Maximum angle of attack [deg]:");
 
                             cols[1].add(
                                 egui::DragValue::new(&mut self.max_alpha).range(-180.0..=180.0),
@@ -254,6 +299,7 @@ impl eframe::App for EguiApplication {
                 }
                 // endregion
 
+                // region Simulation
                 if ui.button("Run simulation").clicked() {
                     let res = match self.selected_sim_mode {
                         SimulationMode::Single => {
@@ -265,6 +311,11 @@ impl eframe::App for EguiApplication {
                             self.num_points,
                         ),
                     };
+
+                    // Cache the results for visualization
+                    if let Some(results) = self.app.get_simulation_results() {
+                        self.simulation_cache = Some(SimulationResultsCache::from_results(results));
+                    }
 
                     self.catch_error(res);
                 }
@@ -291,6 +342,39 @@ impl eframe::App for EguiApplication {
                 }
 
                 ui.separator();
+
+                // Display properties in a table
+                if let Some(cache) = &self.simulation_cache {
+                    TableBuilder::new(ui)
+                        .column(Column::remainder())
+                        .column(Column::remainder())
+                        .column(Column::remainder())
+                        .column(Column::remainder())
+                        .header(10.0, |mut header| {
+                            header.col(|ui| {
+                                ui.label("α [deg]");
+                            });
+                            header.col(|ui| {
+                                Self::subscript_label(ui, "C", "l");
+                            });
+                            header.col(|ui| {
+                                Self::subscript_label(ui, "C", "m");
+                            });
+                            header.col(|ui| {
+                                Self::subscript_label(ui, "C", "d");
+                            });
+                        })
+                        .body(|body| {
+                            body.rows(20.0, cache.rows.len(), |mut row| {
+                                let r = &cache.rows[row.index()];
+                                row.col(|ui| { ui.label(&r.alpha); });
+                                row.col(|ui| { ui.label(&r.cl); });
+                                row.col(|ui| { ui.label(&r.cm); });
+                                row.col(|ui| { ui.label(&r.cd); });
+                            });
+                        });
+                }
+                // endregion
             });
 
             self.error_dialog(ui);
