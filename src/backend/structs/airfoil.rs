@@ -1,7 +1,7 @@
+use crate::backend::simulation::panel::Panel;
 use crate::backend::structs::vector2::Vector2;
 use std::hint::cold_path;
 use thiserror::Error;
-use crate::backend::simulation::panel::Panel;
 
 /// TODO: have some form of cord length, for now, normalized airfoils are assumed
 /// (maybe just support normalized airfoils, though invariants need be check)
@@ -17,7 +17,7 @@ pub struct Airfoil {
     pts: Box<[Vector2]>,
 
     panels: Box<[Panel]>,
-    
+
     chord_length: f64,
 }
 
@@ -50,10 +50,14 @@ impl Airfoil {
         if fst.squared_distance(*lst) > 1e-6 {
             return Err(AirfoilError::UnclosedTrailingEdge);
         }
-        
+
         let panels = Self::generate_panels(pts_ref);
 
-        Ok(Self { pts: pts.into(), panels, chord_length: 1.0 })
+        Ok(Self {
+            pts: pts.into(),
+            panels,
+            chord_length: 1.0,
+        })
     }
 
     /// Auxiliary function to create the panel array with cached values for storing and reuse.
@@ -65,11 +69,11 @@ impl Airfoil {
         let ptr = panels.as_mut_ptr();
 
         // Create panels
-        (0..num_panels).for_each(|i| unsafe {
-            *ptr.add(i) = Panel::new(pts[i], pts[i + 1])
-        });
+        (0..num_panels).for_each(|i| unsafe { *ptr.add(i) = Panel::new(pts[i], pts[i + 1]) });
 
-        unsafe { panels.set_len(num_panels); }
+        unsafe {
+            panels.set_len(num_panels);
+        }
 
         panels.into_boxed_slice()
     }
@@ -83,11 +87,11 @@ impl Airfoil {
     pub fn points(&self) -> &[Vector2] {
         &self.pts
     }
-    
+
     pub fn panels(&self) -> &[Panel] {
         &self.panels
     }
-    
+
     pub fn chord_length(&self) -> f64 {
         self.chord_length
     }

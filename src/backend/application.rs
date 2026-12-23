@@ -9,18 +9,20 @@ use crate::backend::structs::vector2::Vector2;
 #[derive(Debug, Default)]
 pub struct Application {
     state: State,
-    
-    airfoil_generator   : AirfoilGenerator,
-    panel_method_solver : PanelMethodSolver,
-    simulation_analyzer : SimulationResultAnalyzer,
-    results_writer      : SimulationResultsWriter,
+
+    airfoil_generator: AirfoilGenerator,
+    panel_method_solver: PanelMethodSolver,
+    simulation_analyzer: SimulationResultAnalyzer,
+    results_writer: SimulationResultsWriter,
 }
 
 impl Application {
     /// Calls the generator service to generate an airfoil with the desired parameters
     /// and, if successful, stores it in state, else, propagate error.
     pub fn airfoil_from_naca_code(&mut self, code: u16, num_points: usize) -> anyhow::Result<()> {
-        let airfoil = self.airfoil_generator.generate_from_naca(code, num_points)?;
+        let airfoil = self
+            .airfoil_generator
+            .generate_from_naca(code, num_points)?;
 
         self.state.set_curr_airfoil(Some(airfoil));
 
@@ -49,9 +51,11 @@ impl Application {
 
             // This shouldn't return an error
             let properties =
-                self.simulation_analyzer.calculate_properties(airfoil, gammas.as_ref(), alpha)?;
+                self.simulation_analyzer
+                    .calculate_properties(airfoil, gammas.as_ref(), alpha)?;
 
-            let results = SimulationResults::from_single(airfoil.points(), alpha, properties, gammas);
+            let results =
+                SimulationResults::from_single(airfoil.points(), alpha, properties, gammas);
 
             // Store results
             self.state.set_simulation_results(Some(results));
@@ -64,7 +68,12 @@ impl Application {
 
     /// Executes a simulation for various angles of attack [rad] from alpha_min to alpha_max
     /// with num_alphas values.
-    pub fn batch_run(&mut self, alpha_min : f64, alpha_max: f64, num_alphas : usize) -> anyhow::Result<()> {
+    pub fn batch_run(
+        &mut self,
+        alpha_min: f64,
+        alpha_max: f64,
+        num_alphas: usize,
+    ) -> anyhow::Result<()> {
         if let Some(airfoil) = self.state.curr_airfoil() {
             let mut results = SimulationResults::new(airfoil.points(), num_alphas);
 
@@ -76,8 +85,11 @@ impl Application {
                 let gammas = self.panel_method_solver.solve(airfoil.panels(), alpha);
 
                 // This shouldn't return an error
-                let properties =
-                    self.simulation_analyzer.calculate_properties(airfoil, gammas.as_ref(), alpha)?;
+                let properties = self.simulation_analyzer.calculate_properties(
+                    airfoil,
+                    gammas.as_ref(),
+                    alpha,
+                )?;
 
                 // Fill results
                 results.set(i, alpha, properties, gammas.as_ref());
@@ -94,9 +106,9 @@ impl Application {
 
     /// Saves the results of the last simulation to a memory buffer.
     /// This can be used to save to a file.
-    pub fn save_results_to_buffer(&self, mut buffer: &mut Vec<u8>) -> anyhow::Result<()> {
+    pub fn save_results_to_buffer(&self, buffer: &mut Vec<u8>) -> anyhow::Result<()> {
         if let Some(result) = self.state.simulation_results() {
-            self.results_writer.write_results(&mut buffer, &result)?;
+            self.results_writer.write_results(buffer, result)?;
 
             return Ok(());
         }

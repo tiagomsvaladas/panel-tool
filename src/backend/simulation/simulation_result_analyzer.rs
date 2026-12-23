@@ -1,6 +1,6 @@
-use thiserror::Error;
-use crate::backend::simulation::airfoil_simulation_properties::{AirfoilSimulationProperties};
+use crate::backend::simulation::airfoil_simulation_properties::AirfoilSimulationProperties;
 use crate::backend::structs::airfoil::Airfoil;
+use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum SimulationResultAnalyzerError {
@@ -12,9 +12,16 @@ pub enum SimulationResultAnalyzerError {
 pub struct SimulationResultAnalyzer;
 
 impl SimulationResultAnalyzer {
-    pub fn calculate_properties(&self, airfoil: &Airfoil, gammas: &[f64], alpha : f64) -> Result<AirfoilSimulationProperties, SimulationResultAnalyzerError> {
+    pub fn calculate_properties(
+        &self,
+        airfoil: &Airfoil,
+        gammas: &[f64],
+        alpha: f64,
+    ) -> Result<AirfoilSimulationProperties, SimulationResultAnalyzerError> {
         let panels = airfoil.panels();
-        if panels.len() + 1 != gammas.len() {return Err(SimulationResultAnalyzerError::MismatchedDimensions); }
+        if panels.len() + 1 != gammas.len() {
+            return Err(SimulationResultAnalyzerError::MismatchedDimensions);
+        }
 
         let mut cx = 0.0;
         let mut cy = 0.0;
@@ -59,17 +66,18 @@ impl SimulationResultAnalyzer {
     }
 }
 
+#[cfg(test)]
 mod tests {
-    use std::f64::consts::PI;
+    use super::*;
     use crate::backend::airfoil_generation::airfoil_generator::AirfoilGenerator;
     use crate::backend::simulation::panel_method_solver::PanelMethodSolver;
     use crate::backend::structs::vector2::Vector2;
-    use super::*;
+    use std::f64::consts::PI;
 
     #[test]
     fn prototype_test() {
         // NACA4412
-        const POINTS : [Vector2; 21] = [
+        const POINTS: [Vector2; 21] = [
             Vector2::new(1.000000000000000, -0.000000000000000),
             Vector2::new(0.975972447358991, 0.006669430878125),
             Vector2::new(0.905964796345150, 0.024708585164396),
@@ -121,7 +129,8 @@ mod tests {
         ];
 
         let res = SimulationResultAnalyzer::default()
-            .calculate_properties(&airfoil, &PRE_CALC_X, 3.0_f64.to_radians()).unwrap();
+            .calculate_properties(&airfoil, &PRE_CALC_X, 3.0_f64.to_radians())
+            .unwrap();
 
         // D'Alembert's paradox, drag should be vanishing for potential flow
         assert!(res.cd.abs() < 0.05);
@@ -138,7 +147,7 @@ mod tests {
         let generator_service = AirfoilGenerator::default();
         let solver_service = PanelMethodSolver::default();
         let analyzer_service = SimulationResultAnalyzer::default();
-        
+
         for i in -3..=3 {
             let alpha_rad = (i as f64).to_radians();
             for code in 0..=9999 {
@@ -148,12 +157,12 @@ mod tests {
                 let p = ((code / 100) % 10) as f64 / 10.0; // p/c
 
                 // Valid domain for testing the theory
-                if (0.06 < tc && tc < 0.2) && (fc < 0.06) && (0.4 < p && p < 0.6)
-                {
+                if (0.06 < tc && tc < 0.2) && (fc < 0.06) && (0.4 < p && p < 0.6) {
                     if let Ok(airfoil) = generator_service.generate_from_naca(code, 200) {
-
                         let gammas = solver_service.solve(airfoil.panels(), alpha_rad);
-                        let res = analyzer_service.calculate_properties(&airfoil, &gammas, alpha_rad).unwrap();
+                        let res = analyzer_service
+                            .calculate_properties(&airfoil, &gammas, alpha_rad)
+                            .unwrap();
 
                         // D'Alembert's paradox, drag should be vanishing for potential flow
                         // Only apply here where there is no weird geometry
@@ -169,7 +178,5 @@ mod tests {
                 }
             }
         }
-
-
     }
 }

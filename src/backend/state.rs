@@ -4,7 +4,7 @@ use crate::backend::structs::airfoil::Airfoil;
 #[derive(Debug, Default)]
 pub(super) struct State {
     curr_airfoil: Option<Airfoil>,
-    
+
     simulation_results: Option<SimulationResults>,
 }
 
@@ -13,7 +13,7 @@ impl State {
     pub fn curr_airfoil(&self) -> Option<&Airfoil> {
         self.curr_airfoil.as_ref()
     }
-    
+
     pub fn simulation_results(&self) -> Option<&SimulationResults> {
         self.simulation_results.as_ref()
     }

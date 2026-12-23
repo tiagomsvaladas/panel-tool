@@ -6,7 +6,7 @@ use egui_plot::{PlotPoint, PlotPoints, Polygon};
 #[derive(PartialEq)]
 enum SimulationMode {
     Single,
-    Batch
+    Batch,
 }
 
 pub struct EguiApplication {
@@ -175,7 +175,11 @@ impl eframe::App for EguiApplication {
                 ui.heading("Simulation parameters");
 
                 ui.horizontal(|ui| {
-                    ui.radio_value(&mut self.selected_sim_mode, SimulationMode::Single, "Single");
+                    ui.radio_value(
+                        &mut self.selected_sim_mode,
+                        SimulationMode::Single,
+                        "Single",
+                    );
                     ui.radio_value(&mut self.selected_sim_mode, SimulationMode::Batch, "Batch");
                 });
 
@@ -184,26 +188,35 @@ impl eframe::App for EguiApplication {
                         ui.columns(2, |cols| {
                             cols[0].label("Angle of attack (deg):");
 
-                            cols[1].add(egui::DragValue::new(&mut self.angle_of_attack).range(-180.0..=180.0));
+                            cols[1].add(
+                                egui::DragValue::new(&mut self.angle_of_attack)
+                                    .range(-180.0..=180.0),
+                            );
                         });
                     }
                     SimulationMode::Batch => {
                         ui.columns(2, |cols| {
                             cols[0].label("Minimum angle of attack (deg):");
 
-                            cols[1].add(egui::DragValue::new(&mut self.min_alpha).range(-180.0..=180.0));
+                            cols[1].add(
+                                egui::DragValue::new(&mut self.min_alpha).range(-180.0..=180.0),
+                            );
                         });
 
                         ui.columns(2, |cols| {
                             cols[0].label("Maximum angle of attack (deg):");
 
-                            cols[1].add(egui::DragValue::new(&mut self.max_alpha).range(-180.0..=180.0));
+                            cols[1].add(
+                                egui::DragValue::new(&mut self.max_alpha).range(-180.0..=180.0),
+                            );
                         });
 
                         ui.columns(2, |cols| {
                             cols[0].label("Number of angles of attack:");
 
-                            cols[1].add(egui::DragValue::new(&mut self.num_alpha).range(0..=usize::MAX));
+                            cols[1].add(
+                                egui::DragValue::new(&mut self.num_alpha).range(0..=usize::MAX),
+                            );
                         });
                     }
                 }
@@ -211,9 +224,14 @@ impl eframe::App for EguiApplication {
 
                 if ui.button("Run simulation").clicked() {
                     let res = match self.selected_sim_mode {
-                        SimulationMode::Single => self.app.single_run(self.angle_of_attack.to_radians()),
+                        SimulationMode::Single => {
+                            self.app.single_run(self.angle_of_attack.to_radians())
+                        }
                         SimulationMode::Batch => self.app.batch_run(
-                            self.min_alpha.to_radians(), self.max_alpha.to_radians(), self.num_points),
+                            self.min_alpha.to_radians(),
+                            self.max_alpha.to_radians(),
+                            self.num_points,
+                        ),
                     };
 
                     self.catch_error(res);

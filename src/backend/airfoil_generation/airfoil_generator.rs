@@ -29,11 +29,12 @@ pub struct AirfoilGenerator;
 impl AirfoilGenerator {
     /// Generates a normalized airfoil from the normalized maximum camber, normalized position of the
     /// maximum camber, and the normalized thickness.
-    pub fn generate_from_mpt(&self,
-                             m: f64,
-                             p: f64,
-                             t: f64,
-                             num_points: usize,
+    pub fn generate_from_mpt(
+        &self,
+        m: f64,
+        p: f64,
+        t: f64,
+        num_points: usize,
     ) -> Result<Airfoil, AirfoilGenerationError> {
         // Invalid generation parameters
         if m < 0.0 || !m.is_finite() {
@@ -134,7 +135,11 @@ impl AirfoilGenerator {
     }
 
     /// Generates a normalized airfoil from the respective NACA code.
-    pub fn generate_from_naca(&self, code: u16, num_points: usize) -> Result<Airfoil, AirfoilGenerationError> {
+    pub fn generate_from_naca(
+        &self,
+        code: u16,
+        num_points: usize,
+    ) -> Result<Airfoil, AirfoilGenerationError> {
         if code > 9999 {
             return Err(InvalidNACACode(code));
         }
@@ -148,11 +153,11 @@ impl AirfoilGenerator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn parameter_test() {
         let service = AirfoilGenerator::default();
-        
+
         assert_eq!(service.naca_to_mpt(4412), (0.04, 0.4, 0.12));
         assert_eq!(service.naca_to_mpt(0012), (0.0, 0.0, 0.12));
         assert_eq!(service.naca_to_mpt(1234), (0.01, 0.2, 0.34));
@@ -161,7 +166,7 @@ mod tests {
     #[test]
     fn generator_test() {
         let service = AirfoilGenerator::default();
-        
+
         // Test generation of airfoils
         assert!(service.generate_from_naca(4412, 4).is_ok());
         assert!(service.generate_from_naca(4412, 3).is_ok());

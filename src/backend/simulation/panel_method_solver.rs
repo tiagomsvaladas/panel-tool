@@ -1,8 +1,8 @@
-use faer::linalg::solvers::Solve;
-use faer::Mat;
 use crate::backend::simulation::panel::Panel;
 use crate::backend::simulation::panel_method::panel_method_helpers::upwash;
 use crate::backend::structs::vector2::Vector2;
+use faer::Mat;
+use faer::linalg::solvers::Solve;
 
 #[derive(Default, Debug)]
 pub struct PanelMethodSolver;
@@ -50,13 +50,13 @@ impl PanelMethodSolver {
 
 #[cfg(test)]
 mod tests {
-    use crate::backend::structs::airfoil::Airfoil;
     use super::*;
+    use crate::backend::structs::airfoil::Airfoil;
 
     #[test]
     fn prototype_test() {
         // NACA4412
-        const POINTS : [Vector2; 21] = [
+        const POINTS: [Vector2; 21] = [
             Vector2::new(1.000000000000000, -0.000000000000000),
             Vector2::new(0.975972447358991, 0.006669430878125),
             Vector2::new(0.905964796345150, 0.024708585164396),
@@ -106,7 +106,7 @@ mod tests {
             0.837643125243684,
             0.235255735983326,
         ];
-        
+
         let x = PanelMethodSolver::default().solve(airfoil.panels(), 3.0_f64.to_radians());
 
         for i in 0..PRE_CALC_X.len() {
