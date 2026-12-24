@@ -308,7 +308,7 @@ impl eframe::App for EguiApplication {
                         SimulationMode::Batch => self.app.batch_run(
                             self.min_alpha.to_radians(),
                             self.max_alpha.to_radians(),
-                            self.num_points,
+                            self.num_alpha,
                         ),
                     };
 
