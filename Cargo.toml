@@ -17,11 +17,13 @@ opt-level = 3
 
 [dependencies]
 anyhow = "1.0.105"
+colorgrad = { version = "0.9.0", features = ["preset"] }
 eframe = "0.38.1"
 egui = "0.38.1"
 egui_extras = "0.38.1"
 egui_plot = "0.39.0"
 faer = { version = "0.24.4", default-features = false, features = ["std"] }
+rayon = "1.12.0"
 rfd = "0.18.0"
 thiserror = "2.0.21"
 

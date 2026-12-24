@@ -3,6 +3,7 @@ use crate::backend::structs::airfoil::NormalizedAirfoil;
 use thiserror::Error;
 use crate::backend::simulation::panel_method::panel_method_helpers::panel_eval;
 use crate::backend::structs::vector2::Vector2;
+use rayon::prelude::*;
 
 #[derive(Debug, Error)]
 pub enum SimulationResultAnalyzerError {
@@ -69,6 +70,7 @@ impl SimulationResultAnalyzer {
     }
 
     /// Function to calculate the pressure coefficient for the input X and Y values.
+    /// Executes in parallel.
     pub fn calculate_pressure_coefficient(
         &self,
         airfoil: &NormalizedAirfoil,
@@ -86,71 +88,69 @@ impl SimulationResultAnalyzer {
             return Err(SimulationResultAnalyzerError::MismatchedXYDimensions);
         }
 
-        let mut cps = Vec::with_capacity(x_eval.len());
+        // Pre-calculate freestream velocity
+        let (a_sin, a_cos) = alpha.sin_cos();
+        let v_inf = Vector2::new(a_cos, a_sin);
 
-        let ptr : *mut f64 = cps.as_mut_ptr();
+        // Calculate Cp in parallel
+        let cps: Vec<f64> = x_eval
+            .par_iter()
+            .zip(y_eval.par_iter())
+            .map(|(&x, &y)| {
+                let point = Vector2::new(x, y);
 
-        let (a_cos, a_sin) = alpha.sin_cos();
+                // Accumulate all velocity contributions
+                let vel = panels
+                    .iter()
+                    .zip(gammas.windows(2))
+                    .fold(v_inf, |acc, (panel, g)| {
+                        acc + panel_eval(panel, point, g[0], g[1])
+                    });
 
-        for i in 0..x_eval.len() {
-            let point = Vector2::new(x_eval[i], y_eval[i]);
-
-
-            // Accumulate all the velocity contributions
-            let vel = panels.iter().enumerate().fold(Vector2::new(a_cos, a_sin), |acc, (j, panel)| {
-                acc + panel_eval(&panel, point, gammas[j], gammas[j + 1])
-            });
-
-            // Cp = 1 - V^2/V_inf^2
-            let cp = 1.0 - vel.squared_norm();
-
-            unsafe {
-                ptr.add(i).write(cp);
-            }
-        }
-
-        unsafe {
-            cps.set_len(x_eval.len());
-        }
+                // Cp = 1 - V^2 / V_inf^2
+                1.0 - vel.squared_norm()
+            })
+            .collect();
 
         Ok(cps.into_boxed_slice())
     }
 
-    pub fn create_grid(&self, x_lim : std::ops::RangeInclusive<f64>, y_lim : std::ops::RangeInclusive<f64>, width : usize)
-                       -> (Box<[f64]>, Box<[f64]>)
-    {
-        // Pre-allocate
+    /// Creates a discretized grid of square dimensions.
+    /// Executes in parallel.
+    pub fn create_grid(
+        &self,
+        x_lim: std::ops::RangeInclusive<f64>,
+        y_lim: std::ops::RangeInclusive<f64>,
+        width: usize,
+    ) -> (Box<[f64]>, Box<[f64]>) {
+        if width == 0 {
+            return (Box::new([]), Box::new([]));
+        }
+
         let len = width * width;
-        let mut xs = Vec::with_capacity(len);
-        let mut ys = Vec::with_capacity(len);
+        let x_start = *x_lim.start();
+        let y_start = *y_lim.start();
 
-        let x_ptr : *mut f64 = xs.as_mut_ptr();
-        let y_ptr : *mut f64 = ys.as_mut_ptr();
+        let denom = width.saturating_sub(1).max(1) as f64;
+        let dx = (x_lim.end() - x_start) / denom;
+        let dy = (y_lim.end() - y_start) / denom;
 
-        // Step
-        let dx = (x_lim.end() - x_lim.start()) / (width - 1) as f64;
-        let dy = (y_lim.end() - y_lim.start()) / (width - 1) as f64;
+        // Compute the repeating X row once
+        let x_row: Vec<f64> = (0..width)
+            .map(|col| x_start + dx * col as f64)
+            .collect();
 
-        // Build flattened meshgrid
-        for row in 0..width {
-            let y = *y_lim.start() + dy * row as f64;
+        let mut xs = vec![0.0; len];
+        let mut ys = vec![0.0; len];
 
-            for col in 0..width {
-                let x = *x_lim.start() + dx * col as f64;
-
-                let idx = col + row * width;
-
-                unsafe {
-                    *x_ptr.add(idx) = x;
-                    *y_ptr.add(idx) = y;
-                }
-            }
-        }
-
-        unsafe {
-            xs.set_len(width);
-            ys.set_len(width);
-        }
+        // Mesh-grid like loop in parallel
+        xs.par_chunks_exact_mut(width)
+            .zip(ys.par_chunks_exact_mut(width))
+            .enumerate()
+            .for_each(|(row, (x_chunk, y_chunk))| {
+                x_chunk.copy_from_slice(&x_row);
+                y_chunk.fill(y_start + dy * row as f64);
+            });
 
         (xs.into_boxed_slice(), ys.into_boxed_slice())
     }

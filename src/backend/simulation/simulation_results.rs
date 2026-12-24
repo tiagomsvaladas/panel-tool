@@ -50,12 +50,12 @@ impl SimulationResults {
 
     /// Get the gamma value for a specific node index with a specific run index.
     pub fn gamma(&self, run: usize, node: usize) -> f64 {
-        self.gammas[run * self.alphas.len() + node]
+        self.gammas[run * self.num_runs() + node]
     }
 
     // Get the whole gamma slice for a run.
     pub fn gamma_slice(&self, run: usize) -> &[f64] {
-        &self.gammas[run..run + self.alphas.len()]
+        &self.gammas[run..run + self.num_points()]
     }
 
     pub fn set(
