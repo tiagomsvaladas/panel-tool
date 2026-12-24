@@ -1,5 +1,6 @@
+use std::f64::consts::PI;
 use crate::backend::simulation::panel::Panel;
-use crate::backend::simulation::panel_method::panel_method_helpers::upwash;
+use crate::backend::simulation::panel_method::panel_method_helpers::norm_psi;
 use crate::backend::structs::vector2::Vector2;
 use faer::Mat;
 use faer::linalg::solvers::Solve;
@@ -24,12 +25,29 @@ impl PanelMethodSolver {
         let mut a: Mat<f64> = Mat::zeros(num_points, num_points);
         let mut b: Mat<f64> = Mat::zeros(num_points, 1);
 
+        // Loop over panels
         for i in 0..num_panels {
-            // upwash due to the freestream: V_inf dot n
-            b[(i, 0)] = -v_inf.dot(panels[i].normal());
+            let mid = panels[i].midpoint();
+            let normal = panels[i].normal();
 
-            for j in 0..num_points {
-                a[(i, j)] = upwash(panels, i, j);
+            // Upwash due to the freestream: -V_inf dot n
+            b[(i, 0)] = -v_inf.dot(normal);
+
+            // Iterate through all the circulations
+            for k in 0..num_panels {
+                let (psi1, psi2) = if i == k {
+                    (
+                        Vector2::new(0.25, 1.0 / (2.0 * PI)),
+                        Vector2::new(0.25, -1.0 / (2.0 * PI)),
+                    )
+                } else {
+                    let p = panels[k].point_global_to_local(mid);
+                    norm_psi(p)
+                };
+
+                // Write the contribution for the 2 gammas directly
+                a[(i, k)] += panels[k].vector_local_to_global(psi1).dot(normal);
+                a[(i, k + 1)] += panels[k].vector_local_to_global(psi2).dot(normal);
             }
         }
 

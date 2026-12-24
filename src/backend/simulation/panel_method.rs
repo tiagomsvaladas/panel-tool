@@ -20,104 +20,62 @@ pub(super) mod panel_method_helpers {
     use crate::backend::structs::vector2::Vector2;
     use std::f64::consts::PI;
 
-    /// u/γ1(x, y) and v/γ1(x, y) in local space. Returns (u, v).
-    pub(super) fn norm_psi1(p: Vector2) -> Vector2 {
-        // Distance to edges
-        let r1 = p.norm();
-        let r2 = p.distance(Vector2::new(1.0, 0.0));
+    /// Joined psi1 and psi2 function, extremely optimized.
+    pub fn norm_psi(p: Vector2) -> (Vector2, Vector2) {
+        let r1_sq = p.squared_norm();
+        let r2_sq = p.squared_distance(Vector2::new(1.0, 0.0));
 
-        // Angle to edges
-        let theta1 = p.y.atan2(p.x);
-        let theta2 = p.y.atan2(p.x - 1.0);
+        // ln(x^2) = 2 ln(x)
+        let ln_r = 0.5 * (r1_sq / r2_sq).ln();
 
-        let cst = 1.0 / (2.0 * PI);
-
-        let u = -cst * (p.y * (r1 / r2).ln() + (1.0 - p.x) * (theta2 - theta1));
-        let v = cst * ((p.x - 1.0) * (r2 / r1).ln() - p.y * (theta2 - theta1) + 1.0);
-
-        Vector2::new(u, v)
-    }
-
-    /// u/γ2(x, y) and v/γ2(x, y) in local space. Returns (u, v).
-    pub(super) fn norm_psi2(p: Vector2) -> Vector2 {
-        // Distance to edges
-        let r1 = p.norm();
-        let r2 = p.distance(Vector2::new(1.0, 0.0));
-
-        // Angle to edges
-        let theta1 = p.y.atan2(p.x);
-        let theta2 = p.y.atan2(p.x - 1.0);
+        // d theta = atan2(r1 cross r2, r1 dot r2)
+        let dtheta = p.y.atan2(p.x * (p.x - 1.0) + p.y * p.y);
 
         let cst = 1.0 / (2.0 * PI);
 
-        let u = -cst * (p.y * (r2 / r1).ln() + p.x * (theta2 - theta1));
-        let v = cst * (p.x * (r1 / r2).ln() + p.y * (theta2 - theta1) - 1.0);
+        let psi1 = Vector2::new(
+            -cst * (p.y * ln_r + (1.0 - p.x) * dtheta),
+            cst * ((1.0 - p.x) * ln_r - p.y * dtheta + 1.0),
+        );
 
-        Vector2::new(u, v)
-    }
+        let psi2 = Vector2::new(
+            cst * (p.y * ln_r - p.x * dtheta),
+            cst * (p.x * ln_r + p.y * dtheta - 1.0),
+        );
 
-    /// Calculate influence γj in panel i's upstream
-    pub fn upwash(panels: &[Panel], i: usize, j: usize) -> f64 {
-        let mut vel = Vector2::new(0.0, 0.0);
-
-        // If it is the first circulation, there is no panel before to evaluate/influence
-        if j > 0 {
-            // Evaluate the midpoint of panel i in panel j-1 in local space
-            let v = if i == j - 1 {
-                // Self influence case, the normal velocity is already a fixed case
-                Vector2::new(0.25, -1.0 / (2.0 * PI))
-            } else {
-                let p = panels[j - 1].point_global_to_local(panels[i].midpoint());
-
-                // Evaluate only the contribution of γ2 = γj
-                norm_psi2(p)
-            };
-
-            vel += panels[j - 1].vector_local_to_global(v);
-        }
-
-        // If it is the last circulation, there is no panel after to evaluate/influence
-        if j < panels.len() {
-            // Evaluate the midpoint of panel i in panel j in local space
-            let v = if i == j {
-                // Self influence case, the normal velocity is already a fixed case
-                Vector2::new(0.25, 1.0 / (2.0 * PI))
-            } else {
-                let p = panels[j].point_global_to_local(panels[i].midpoint());
-
-                // Evaluate only the contribution of γ1 = γj
-                norm_psi1(p)
-            };
-
-            vel += panels[j].vector_local_to_global(v);
-        }
-
-        // Upwash (global space)
-        vel.dot(panels[i].normal())
+        (psi1, psi2)
     }
 
     /// Auxiliary function for computing the transformations needed and the velocity all at once
     /// that a panel contributes to a given point.
-    pub fn panel_eval(panel: &Panel, point: Vector2, gamma1: f64, gamma2: f64) -> Vector2 {
+    pub fn panel_eval(panel: &Panel, point: Vector2, gamma1: f64, gamma2: f64) -> (Vector2, f64) {
         let p = panel.point_global_to_local(point);
 
-        // Distance to edges
-        let r1 = p.norm();
-        let r2 = p.distance(Vector2::new(1.0, 0.0));
+        // Distance to edges squared
+        let r1 = p.squared_norm();
+        let r2 = p.squared_distance(Vector2::new(1.0, 0.0));
+
+        // ln(x^2) = 2 ln(x)
+        let ln_r = 0.5 * (r1 / r2).ln();
 
         // Angle to edges
-        let theta1 = p.y.atan2(p.x);
-        let theta2 = p.y.atan2(p.x - 1.0);
+        // let theta1 = p.y.atan2(p.x);
+        // let theta2 = p.y.atan2(p.x - 1.0);
+
+        // d theta = atan2(r1 cross r2, r1 dot r2)
+        let dtheta = p.y.atan2(p.x * (p.x - 1.0) + p.y * p.y);
 
         let c1 = gamma1 / (2.0 * PI);
         let c2 = gamma2 / (2.0 * PI);
 
-        let u = -c1 * (p.y * (r1 / r2).ln() + (1.0 - p.x) * (theta2 - theta1))
-            - c2 * (p.y * (r2 / r1).ln() + p.x * (theta2 - theta1));
-        let v = c1 * ((p.x - 1.0) * (r2 / r1).ln() - p.y * (theta2 - theta1) + 1.0)
-            + c2 * (p.x * (r1 / r2).ln() + p.y * (theta2 - theta1) - 1.0);
 
-        panel.vector_local_to_global(Vector2::new(u, v))
+
+        let u = -c1 * (p.y * ln_r + (1.0 - p.x) * dtheta)
+            - c2 * (-p.y * ln_r + p.x * dtheta);
+        let v = c1 * (-(p.x - 1.0) * ln_r - p.y * dtheta + 1.0)
+            + c2 * (p.x * ln_r + p.y * dtheta - 1.0);
+
+        (panel.vector_local_to_global(Vector2::new(u, v)), dtheta)
     }
 
     #[cfg(test)]
@@ -126,8 +84,8 @@ pub(super) mod panel_method_helpers {
 
         #[test]
         fn test_self_influence() {
-            assert_eq!(norm_psi1(Vector2::new(0.5, 0.0)).y, 1.0 / (2.0 * PI));
-            assert_eq!(norm_psi2(Vector2::new(0.5, 0.0)).y, -1.0 / (2.0 * PI));
+            assert_eq!(norm_psi(Vector2::new(0.5, 0.0)).0.y, 1.0 / (2.0 * PI));
+            assert_eq!(norm_psi(Vector2::new(0.5, 0.0)).1.y, -1.0 / (2.0 * PI));
         }
 
         #[test]
@@ -146,12 +104,9 @@ pub(super) mod panel_method_helpers {
             assert!(local_eval_point.approx_eq(Vector2::new(0.5769, 0.3846), 1e-4));
 
             // Access local velocity calculation
-            let local_velocity = norm_psi1(local_eval_point) + norm_psi2(local_eval_point);
+            let res = norm_psi(local_eval_point);
+            let local_velocity = res.0 + res.1;
             assert!(local_velocity.approx_eq(Vector2::new(-0.2890, 0.0307), 1e-4));
-
-            // Test upwash
-            assert!((upwash(panels.as_slice(), 0, 0) + 0.1592).abs() < 1e-3);
-            assert!((upwash(panels.as_slice(), 0, 1) - 0.2610).abs() < 1e-3);
         }
     }
 }

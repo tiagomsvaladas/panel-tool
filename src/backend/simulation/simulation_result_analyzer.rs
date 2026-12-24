@@ -33,7 +33,7 @@ impl SimulationResultAnalyzer {
         let mut cx = 0.0;
         let mut cy = 0.0;
         let mut cm = 0.0;
-        
+
         let mut cps : Vec<f64> = Vec::with_capacity(panels.len());
         let cps_pts : *mut f64 = cps.as_mut_ptr();
 
@@ -61,12 +61,12 @@ impl SimulationResultAnalyzer {
 
             // Corresponding torque
             cm += (mid.y - y_ref) * fx - (mid.x - x_ref) * fy;
-            
+
             unsafe {
                 *cps_pts.add(i) = cp;
             }
         }
-        
+
         unsafe {
             cps.set_len(panels.len());
         }
@@ -111,12 +111,19 @@ impl SimulationResultAnalyzer {
                 let point = Vector2::new(x, y);
 
                 // Accumulate all velocity contributions
-                let vel = panels
+                let (vel, theta) = panels
                     .iter()
                     .zip(gammas.windows(2))
-                    .fold(v_inf, |acc, (panel, g)| {
-                        acc + panel_eval(panel, point, g[0], g[1])
+                    .fold((v_inf, 0.0), |(vel_acc, theta_acc), (panel, g)| {
+                        let (v_diff, theta_diff) = panel_eval(panel, point, g[0], g[1]);
+                        (vel_acc + v_diff, theta_acc + theta_diff)
                     });
+
+                // Point is inside the airfoil, because for any closed polygon, the sum of the angles
+                // to each point is not 0 if the point is inside the closed polygon
+                if theta.abs() > std::f64::consts::PI {
+                    return f64::NAN;
+                }
 
                 // Cp = 1 - V^2 / V_inf^2
                 1.0 - vel.squared_norm()
