@@ -25,8 +25,8 @@ impl PlotCache {
         let mut finite_zs: Vec<f64> = zs.iter().copied().filter(|z| z.is_finite()).collect();
         finite_zs.sort_by(|a, b| a.total_cmp(b));
 
-        let z_min = finite_zs[(finite_zs.len() as f64 * 0.001) as usize];
-        let z_max = finite_zs[(finite_zs.len() as f64 * 0.999) as usize];
+        let z_min = finite_zs[(finite_zs.len() as f64 * 0.005) as usize];
+        let z_max = finite_zs[(finite_zs.len() as f64 * 0.995) as usize];
         let z_diff = (z_max - z_min).max(1e-12);
 
         let bar_height = 256;

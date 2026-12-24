@@ -4,7 +4,7 @@ use crate::backend::structs::vector2::Vector2;
 use crate::frontend::plot_cache::PlotCache;
 use crate::frontend::simulated_results_cache::SimulationResultsCache;
 use egui::text::LayoutJob;
-use egui::{Align, Color32, FontId, TextFormat, TextStyle};
+use egui::{Align, Color32, FontId, TextFormat, TextStyle, Theme};
 use egui_extras::{Column, TableBuilder};
 use egui_plot::{AxisHints, PlotBounds, PlotImage, PlotPoint, PlotPoints, Polygon};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -502,13 +502,13 @@ impl EguiApplication {
                                 ui.label("α [deg]");
                             });
                             header.col(|ui| {
-                                Self::subscript_label(ui, "C", "l");
+                                Self::subscript_label(ui, "C", "L");
                             });
                             header.col(|ui| {
-                                Self::subscript_label(ui, "C", "m");
+                                Self::subscript_label(ui, "C", "M");
                             });
                             header.col(|ui| {
-                                Self::subscript_label(ui, "C", "d");
+                                Self::subscript_label(ui, "C", "D");
                             });
                         })
                         .body(|body| {
@@ -555,7 +555,8 @@ impl EguiApplication {
             // The plot should always fit the app, and be square and vertically centered
             // Reserve space for the color bar if needed
 
-            let colorbar_space = if self.plot_cache.is_some() { 80.0 } else { 0.0 };
+            let has_map = self.plot_cache.is_some();
+            let colorbar_space = if has_map { 80.0 } else { 0.0 };
 
             let side = (ui.available_width() - colorbar_space)
                 .min(ui.available_height())
@@ -567,6 +568,7 @@ impl EguiApplication {
             ui.add_space(pad_y);
             ui.horizontal(|ui| {
                 ui.add_space(pad_x);
+                let background_color = ui.visuals().extreme_bg_color;
 
                 egui_plot::Plot::new("airfoil")
                     .width(side)
@@ -578,32 +580,41 @@ impl EguiApplication {
                     ])
                     .y_axis_label("y/c")
                     .set_margin_fraction(egui::Vec2::ZERO)
-                    .show(ui, |plot_ui| {
+                    .show(ui, |ui| {
                         // View reset code
-                        if self.reset_view_flag || plot_ui.response().double_clicked() {
-                            plot_ui.set_plot_bounds(self.max_plot_bounds);
+                        if self.reset_view_flag || ui.response().double_clicked() {
+                            ui.set_plot_bounds(self.max_plot_bounds);
                             self.reset_view_flag = false;
                         } else {
                             let clamped =
-                                Self::clamp_bounds(plot_ui.plot_bounds(), self.max_plot_bounds);
-                            plot_ui.set_plot_bounds(clamped);
+                                Self::clamp_bounds(ui.plot_bounds(), self.max_plot_bounds);
+                            ui.set_plot_bounds(clamped);
                         }
 
                         // Draw the pressure coefficient map
                         if let Some(cache) = &self.plot_cache {
                             let image =
                                 PlotImage::new("", cache.texture.id(), cache.center, cache.size);
-                            plot_ui.image(image);
+                            ui.image(image);
                         }
 
                         // Draw the airfoil polygon
                         if let Some(pts) = self.app.get_airfoil_points() {
                             let plot_pts = Self::points_to_plot_points(pts);
-                            let polygon = Polygon::new("", plot_pts)
-                                .width(0.0)
-                                .fill_color(Color32::from_rgb(128, 128, 128));
 
-                            plot_ui.polygon(polygon);
+                            let color = if has_map {
+                                background_color
+                            } else if ui.ctx().theme() == Theme::Dark {
+                                Color32::from_rgb(56, 62, 72)
+                            } else {
+                                Color32::from_rgb(220, 224, 230)
+                            };
+
+                            let polygon = Polygon::new("", plot_pts)
+                                .stroke(egui::Stroke::new(1.5, Color32::from_rgb(128, 128, 128)))
+                                .fill_color(color);
+
+                            ui.polygon(polygon);
                         }
                     });
 
