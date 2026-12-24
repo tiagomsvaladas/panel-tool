@@ -4,7 +4,7 @@ use crate::backend::structs::vector2::Vector2;
 use crate::frontend::plot_cache::PlotCache;
 use crate::frontend::simulated_results_cache::SimulationResultsCache;
 use egui::text::LayoutJob;
-use egui::{Align, Color32, FontId, TextFormat, TextStyle, Theme};
+use egui::{Align, Color32, FontId, RichText, TextFormat, TextStyle, Theme};
 use egui_extras::{Column, TableBuilder};
 use egui_plot::{AxisHints, PlotBounds, PlotImage, PlotPoint, PlotPoints, Polygon};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -490,6 +490,11 @@ impl EguiApplication {
                 let mut clicked_row = None;
 
                 if let Some(cache) = &self.simulation_cache {
+                    ui.add(egui::Label::new(
+                        RichText::new("Select a row for pressure coefficient visualization.").text_style(TextStyle::Small)
+                    ));
+
+
                     TableBuilder::new(ui)
                         .sense(egui::Sense::click())
                         .striped(true)

@@ -101,12 +101,12 @@ pub(super) mod panel_method_helpers {
 
             // Assert global to local transformation
             let local_eval_point = panels[0].point_global_to_local(eval_point);
-            assert!(local_eval_point.approx_eq(Vector2::new(0.5769, 0.3846), 1e-4));
+            assert!((local_eval_point.x - 0.5769).abs() < 1e-4 && (local_eval_point.y - 0.3846).abs() < 1e-4);
 
             // Access local velocity calculation
             let res = norm_psi(local_eval_point);
             let local_velocity = res.0 + res.1;
-            assert!(local_velocity.approx_eq(Vector2::new(-0.2890, 0.0307), 1e-4));
+            assert!((local_velocity.x + 0.2890).abs() < 1e-4 && (local_velocity.y - 0.0307).abs() < 1e-4);
         }
     }
 }
