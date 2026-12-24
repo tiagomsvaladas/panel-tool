@@ -96,6 +96,30 @@ pub(super) mod panel_method_helpers {
         vel.dot(panels[i].normal())
     }
 
+    /// Auxiliary function for computing the transformations needed and the velocity all at once
+    /// that a panel contributes to a given point.
+    pub fn panel_eval(panel : &Panel, point : Vector2, gamma1 : f64, gamma2 : f64) -> Vector2 {
+        let p = panel.point_global_to_local(point);
+
+        // Distance to edges
+        let r1 = p.norm();
+        let r2 = p.distance(Vector2::new(1.0, 0.0));
+
+        // Angle to edges
+        let theta1 = p.y.atan2(p.x);
+        let theta2 = p.y.atan2(p.x - 1.0);
+
+        let c1 = gamma1 / (2.0 * PI);
+        let c2 = gamma2 / (2.0 * PI);
+
+        let u = -c1 * (p.y * (r1 / r2).ln() + (1.0 - p.x) * (theta2 - theta1))
+            -c2 * (p.y * (r2 / r1).ln() + p.x * (theta2 - theta1));
+        let v = c1 * ((p.x - 1.0) * (r2 / r1).ln() - p.y * (theta2 - theta1) + 1.0)
+            + c2 * (p.x * (r1 / r2).ln() + p.y * (theta2 - theta1) - 1.0);
+
+        panel.vector_local_to_global(Vector2::new(u, v))
+    }
+
     #[cfg(test)]
     mod tests {
         use super::*;

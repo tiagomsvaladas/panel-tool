@@ -1,17 +1,23 @@
 use crate::backend::simulation::airfoil_simulation_properties::AirfoilSimulationProperties;
 use crate::backend::structs::airfoil::NormalizedAirfoil;
 use thiserror::Error;
+use crate::backend::simulation::panel_method::panel_method_helpers::panel_eval;
+use crate::backend::structs::vector2::Vector2;
 
 #[derive(Debug, Error)]
 pub enum SimulationResultAnalyzerError {
-    #[error("Number of panels doesn't match length of gamma vector + 1.")]
-    MismatchedDimensions,
+    #[error("Number of panels doesn't match length of the circulation vector + 1.")]
+    MismatchedCirculationDimensions,
+
+    #[error("Number of x values doesn't match number of y values.")]
+    MismatchedXYDimensions,
 }
 
 #[derive(Default, Debug)]
 pub struct SimulationResultAnalyzer;
 
 impl SimulationResultAnalyzer {
+    /// Calculate lift, pitching moment and drag coefficients for the executed run.
     pub fn calculate_properties(
         &self,
         airfoil: &NormalizedAirfoil,
@@ -20,7 +26,7 @@ impl SimulationResultAnalyzer {
     ) -> Result<AirfoilSimulationProperties, SimulationResultAnalyzerError> {
         let panels = airfoil.panels();
         if panels.len() + 1 != gammas.len() {
-            return Err(SimulationResultAnalyzerError::MismatchedDimensions);
+            return Err(SimulationResultAnalyzerError::MismatchedCirculationDimensions);
         }
 
         let mut cx = 0.0;
@@ -60,6 +66,54 @@ impl SimulationResultAnalyzer {
         let cd = cy * alpha.sin() + cx * alpha.cos();
 
         Ok(AirfoilSimulationProperties::new(cl, cd, cm))
+    }
+
+    /// Function to calculate the pressure coefficient for the input X and Y values.
+    pub fn calculate_pressure_coefficient(
+        &self,
+        airfoil: &NormalizedAirfoil,
+        gammas: &[f64],
+        alpha: f64,
+        x_eval: &[f64],
+        y_eval: &[f64],
+    ) -> Result<Box<[f64]>, SimulationResultAnalyzerError> {
+        let panels = airfoil.panels();
+        if panels.len() + 1 != gammas.len() {
+            return Err(SimulationResultAnalyzerError::MismatchedCirculationDimensions);
+        }
+
+        if x_eval.len() != y_eval.len() {
+            return Err(SimulationResultAnalyzerError::MismatchedXYDimensions);
+        }
+
+        let mut cps = Vec::with_capacity(x_eval.len());
+
+        let ptr : *mut f64 = cps.as_mut_ptr();
+
+        let (a_cos, a_sin) = alpha.sin_cos();
+
+        for i in 0..x_eval.len() {
+            let point = Vector2::new(x_eval[i], y_eval[i]);
+
+
+            // Accumulate all the velocity contributions
+            let vel = panels.iter().enumerate().fold(Vector2::new(a_cos, a_sin), |acc, (j, panel)| {
+                acc + panel_eval(&panel, point, gammas[j], gammas[j + 1])
+            });
+
+            // Cp = 1 - V^2/V_inf^2
+            let cp = 1.0 - vel.squared_norm();
+
+            unsafe {
+                ptr.add(i).write(cp);
+            }
+        }
+
+        unsafe {
+            cps.set_len(x_eval.len());
+        }
+
+        Ok(cps.into_boxed_slice())
     }
 }
 
