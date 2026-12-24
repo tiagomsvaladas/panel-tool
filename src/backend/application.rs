@@ -1,6 +1,7 @@
 use crate::backend::airfoil_generation::airfoil_generator::AirfoilGenerator;
 use crate::backend::parsing::program_parser::ProgramParser;
 use crate::backend::simulation::panel_method_solver::PanelMethodSolver;
+use crate::backend::simulation::simulation_field::SimulationField;
 use crate::backend::simulation::simulation_result_analyzer::SimulationResultAnalyzer;
 use crate::backend::simulation::simulation_results::SimulationResults;
 use crate::backend::state::State;
@@ -25,6 +26,7 @@ impl Application {
             .generate_from_naca(code, num_points)?;
 
         self.state.set_curr_airfoil(Some(airfoil));
+        self.state.set_simulation_results(None);
 
         Ok(())
     }
@@ -37,6 +39,7 @@ impl Application {
             .generate_from_points(points.as_ref())?;
 
         self.state.set_curr_airfoil(Some(airfoil));
+        self.state.set_simulation_results(None);
 
         Ok(())
     }
@@ -44,6 +47,7 @@ impl Application {
     /// Resets state.
     pub fn reset(&mut self) {
         self.state.set_curr_airfoil(None);
+        self.state.set_simulation_results(None);
     }
 
     /// Returns an option containing a mutable slice for the current airfoil.
@@ -127,5 +131,28 @@ impl Application {
         }
 
         anyhow::bail!("No simulation ran yet.")
+    }
+
+    pub fn create_pressure_coefficient_field(&self, run: usize, x_lim : std::ops::RangeInclusive<f64>, y_lim : std::ops::RangeInclusive<f64>, width : usize)
+        -> anyhow::Result<SimulationField> {
+        if let Some(airfoil) = self.state.curr_airfoil() {
+            if let Some(results) = self.state.simulation_results() {
+                if run >= results.num_runs() {
+                    anyhow::bail!("Non-existent run index");
+                }
+
+                let (xs, ys) = self.simulation_analyzer.create_grid(x_lim, y_lim, width);
+
+                let cps = self.simulation_analyzer.calculate_pressure_coefficient(
+                    airfoil, results.gamma_slice(run), results.alphas[run], xs.as_ref(), ys.as_ref()
+                )?;
+
+                return Ok(SimulationField::new(xs, ys, cps));
+            }
+
+            anyhow::bail!("No simulation ran yet.")
+        }
+
+        anyhow::bail!("No airfoil created.")
     }
 }

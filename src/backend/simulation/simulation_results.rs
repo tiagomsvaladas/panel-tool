@@ -17,11 +17,11 @@ pub struct SimulationResults {
 }
 
 impl SimulationResults {
-    pub fn new(points: &[Vector2], num_alphas: usize) -> Self {
+    pub fn new(points: &[Vector2], num_runs: usize) -> Self {
         Self {
-            alphas: vec![0.0; num_alphas].into_boxed_slice(),
-            props: vec![AirfoilSimulationProperties::default(); num_alphas].into_boxed_slice(),
-            gammas: vec![0.0; num_alphas * points.len()].into_boxed_slice(),
+            alphas: vec![0.0; num_runs].into_boxed_slice(),
+            props: vec![AirfoilSimulationProperties::default(); num_runs].into_boxed_slice(),
+            gammas: vec![0.0; num_runs * points.len()].into_boxed_slice(),
             points: Box::from(points),
         }
     }
@@ -40,7 +40,7 @@ impl SimulationResults {
         }
     }
 
-    pub fn num_alphas(&self) -> usize {
+    pub fn num_runs(&self) -> usize {
         self.alphas.len()
     }
 
@@ -48,25 +48,30 @@ impl SimulationResults {
         self.points.len()
     }
 
-    /// Get the gamma value for a specific node index with a specific alpha value index.
-    pub fn gamma(&self, alpha: usize, node: usize) -> f64 {
-        self.gammas[alpha * self.alphas.len() + node]
+    /// Get the gamma value for a specific node index with a specific run index.
+    pub fn gamma(&self, run: usize, node: usize) -> f64 {
+        self.gammas[run * self.alphas.len() + node]
+    }
+
+    // Get the whole gamma slice for a run.
+    pub fn gamma_slice(&self, run: usize) -> &[f64] {
+        &self.gammas[run..run + self.alphas.len()]
     }
 
     pub fn set(
         &mut self,
-        i: usize,
+        run: usize,
         alpha: f64,
         props: AirfoilSimulationProperties,
         gammas: &[f64],
     ) {
-        self.alphas[i] = alpha;
+        self.alphas[run] = alpha;
 
         // Set coefficients
-        self.props[i] = props;
+        self.props[run] = props;
 
         // Write the gammas
-        let start = i * self.points.len();
+        let start = run * self.points.len();
         let end = start + self.points.len();
 
         self.gammas[start..end].copy_from_slice(gammas);

@@ -115,6 +115,45 @@ impl SimulationResultAnalyzer {
 
         Ok(cps.into_boxed_slice())
     }
+
+    pub fn create_grid(&self, x_lim : std::ops::RangeInclusive<f64>, y_lim : std::ops::RangeInclusive<f64>, width : usize)
+                       -> (Box<[f64]>, Box<[f64]>)
+    {
+        // Pre-allocate
+        let len = width * width;
+        let mut xs = Vec::with_capacity(len);
+        let mut ys = Vec::with_capacity(len);
+
+        let x_ptr : *mut f64 = xs.as_mut_ptr();
+        let y_ptr : *mut f64 = ys.as_mut_ptr();
+
+        // Step
+        let dx = (x_lim.end() - x_lim.start()) / (width - 1) as f64;
+        let dy = (y_lim.end() - y_lim.start()) / (width - 1) as f64;
+
+        // Build flattened meshgrid
+        for row in 0..width {
+            let y = *y_lim.start() + dy * row as f64;
+
+            for col in 0..width {
+                let x = *x_lim.start() + dx * col as f64;
+
+                let idx = col + row * width;
+
+                unsafe {
+                    *x_ptr.add(idx) = x;
+                    *y_ptr.add(idx) = y;
+                }
+            }
+        }
+
+        unsafe {
+            xs.set_len(width);
+            ys.set_len(width);
+        }
+
+        (xs.into_boxed_slice(), ys.into_boxed_slice())
+    }
 }
 
 #[cfg(test)]

@@ -17,7 +17,7 @@ impl SimulationResultsCache {
     /// Cache the rows of the table, even if the results are cheap to iterate through,
     /// the string allocations hurt more.
     pub fn from_results(results: &SimulationResults) -> Self {
-        let mut rows = Vec::with_capacity(results.num_alphas());
+        let mut rows = Vec::with_capacity(results.num_runs());
 
         // Iterate through the airfoil properties to cache the table rows
         for (alpha, prop) in results {
