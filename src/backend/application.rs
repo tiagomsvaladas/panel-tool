@@ -141,13 +141,15 @@ impl Application {
                     anyhow::bail!("Non-existent run index");
                 }
 
+                // Get a discretized grid
                 let (xs, ys) = self.simulation_analyzer.create_grid(x_lim, y_lim, width);
 
+                // Evaluate the pressure coefficient at this grid
                 let cps = self.simulation_analyzer.calculate_pressure_coefficient(
                     airfoil, results.gamma_slice(run), results.alphas[run], xs.as_ref(), ys.as_ref()
                 )?;
 
-                return Ok(SimulationField::new(xs, ys, cps));
+                return Ok(SimulationField::new(width, width, xs, ys, cps));
             }
 
             anyhow::bail!("No simulation ran yet.")
