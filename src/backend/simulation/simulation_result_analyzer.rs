@@ -1,9 +1,9 @@
 use crate::backend::simulation::airfoil_simulation_properties::AirfoilSimulationProperties;
-use crate::backend::structs::airfoil::NormalizedAirfoil;
-use thiserror::Error;
 use crate::backend::simulation::panel_method::panel_method_helpers::panel_eval;
+use crate::backend::structs::airfoil::NormalizedAirfoil;
 use crate::backend::structs::vector2::Vector2;
 use rayon::prelude::*;
+use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum SimulationResultAnalyzerError {
@@ -136,9 +136,7 @@ impl SimulationResultAnalyzer {
         let dy = (y_lim.end() - y_start) / denom;
 
         // Compute the repeating X row once
-        let x_row: Vec<f64> = (0..width)
-            .map(|col| x_start + dx * col as f64)
-            .collect();
+        let x_row: Vec<f64> = (0..width).map(|col| x_start + dx * col as f64).collect();
 
         let mut xs = vec![0.0; len];
         let mut ys = vec![0.0; len];

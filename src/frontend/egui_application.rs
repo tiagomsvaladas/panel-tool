@@ -1,13 +1,13 @@
 use crate::backend::application::Application;
 use crate::backend::structs::airfoil::NormalizedAirfoil;
 use crate::backend::structs::vector2::Vector2;
+use crate::frontend::plot_cache::PlotCache;
 use crate::frontend::simulated_results_cache::SimulationResultsCache;
 use egui::text::LayoutJob;
 use egui::{Align, Color32, FontId, TextFormat, TextStyle};
 use egui_extras::{Column, TableBuilder};
 use egui_plot::{AxisHints, PlotBounds, PlotImage, PlotPoint, PlotPoints, Polygon};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use crate::frontend::plot_cache::PlotCache;
 
 #[derive(PartialEq)]
 enum SimulationMode {
@@ -232,7 +232,10 @@ impl EguiApplication {
         let [x0, y0] = self.max_plot_bounds.min();
         let [x1, y1] = self.max_plot_bounds.max();
 
-        match self.app.create_pressure_coefficient_field(idx, x0..=x1, y0..=y1, 450) {
+        match self
+            .app
+            .create_pressure_coefficient_field(idx, x0..=x1, y0..=y1, 450)
+        {
             Ok(field) => self.plot_cache = Some(PlotCache::new(ctx, "pressure", field)),
             Err(err) => self.catch_error(Err(err)),
         }
@@ -243,7 +246,9 @@ impl EguiApplication {
 impl EguiApplication {
     /// UI for display the error dialog if an error occurred, and dismiss it.
     fn error_dialog(&mut self, ui: &mut egui::Ui) {
-        let Some(msg) = &self.last_error_message else { return };
+        let Some(msg) = &self.last_error_message else {
+            return;
+        };
         let mut open = true;
         let mut clicked = false;
 
@@ -260,7 +265,6 @@ impl EguiApplication {
             self.last_error_message = None;
         }
     }
-
 
     /// Helper function to draw a colorbar scale for values.
     fn draw_colorbar(ui: &mut egui::Ui, cache: &PlotCache, height: f32) {
@@ -303,7 +307,10 @@ impl EguiApplication {
 
             // Draw tick
             painter.line_segment(
-                [egui::pos2(bar_rect.right(), y), egui::pos2(bar_rect.right() + 4.0, y)],
+                [
+                    egui::pos2(bar_rect.right(), y),
+                    egui::pos2(bar_rect.right() + 4.0, y),
+                ],
                 tick_stroke,
             );
             // Draw text
@@ -372,7 +379,9 @@ impl EguiApplication {
 
                     // Generate button (application call)
                     if cols[2].button("Generate").clicked() {
-                        let res = self.app.airfoil_from_naca_code(self.naca_code, self.num_points);
+                        let res = self
+                            .app
+                            .airfoil_from_naca_code(self.naca_code, self.num_points);
                         self.on_airfoil_loaded(res);
                     }
                 });
@@ -510,15 +519,16 @@ impl EguiApplication {
 
                                 let r = &cache.rows[idx];
 
-                                let mut add_col = |txt : &String| row.col(|ui| {
-                                    ui.add(egui::Label::new(txt).selectable(false));
-                                });
+                                let mut add_col = |txt: &String| {
+                                    row.col(|ui| {
+                                        ui.add(egui::Label::new(txt).selectable(false));
+                                    })
+                                };
 
                                 add_col(&r.alpha);
                                 add_col(&r.cl);
                                 add_col(&r.cm);
                                 add_col(&r.cd);
-
 
                                 // Detect selection
                                 if row.response().clicked() {
@@ -564,9 +574,7 @@ impl EguiApplication {
                     .data_aspect(1.0) // axis equal
                     .allow_double_click_reset(false)
                     .custom_x_axes(vec![
-                        AxisHints::new_x()
-                            .label("x/c")
-                            .label_spacing(30.0..=50.0),
+                        AxisHints::new_x().label("x/c").label_spacing(30.0..=50.0),
                     ])
                     .y_axis_label("y/c")
                     .set_margin_fraction(egui::Vec2::ZERO)
@@ -576,18 +584,15 @@ impl EguiApplication {
                             plot_ui.set_plot_bounds(self.max_plot_bounds);
                             self.reset_view_flag = false;
                         } else {
-                            let clamped = Self::clamp_bounds(plot_ui.plot_bounds(), self.max_plot_bounds);
+                            let clamped =
+                                Self::clamp_bounds(plot_ui.plot_bounds(), self.max_plot_bounds);
                             plot_ui.set_plot_bounds(clamped);
                         }
 
                         // Draw the pressure coefficient map
                         if let Some(cache) = &self.plot_cache {
-                            let image = PlotImage::new(
-                                "",
-                                cache.texture.id(),
-                                cache.center,
-                                cache.size,
-                            );
+                            let image =
+                                PlotImage::new("", cache.texture.id(), cache.center, cache.size);
                             plot_ui.image(image);
                         }
 

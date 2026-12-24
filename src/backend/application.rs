@@ -133,8 +133,13 @@ impl Application {
         anyhow::bail!("No simulation ran yet.")
     }
 
-    pub fn create_pressure_coefficient_field(&self, run: usize, x_lim : std::ops::RangeInclusive<f64>, y_lim : std::ops::RangeInclusive<f64>, width : usize)
-        -> anyhow::Result<SimulationField> {
+    pub fn create_pressure_coefficient_field(
+        &self,
+        run: usize,
+        x_lim: std::ops::RangeInclusive<f64>,
+        y_lim: std::ops::RangeInclusive<f64>,
+        width: usize,
+    ) -> anyhow::Result<SimulationField> {
         if let Some(airfoil) = self.state.curr_airfoil() {
             if let Some(results) = self.state.simulation_results() {
                 if run >= results.num_runs() {
@@ -146,7 +151,11 @@ impl Application {
 
                 // Evaluate the pressure coefficient at this grid
                 let cps = self.simulation_analyzer.calculate_pressure_coefficient(
-                    airfoil, results.gamma_slice(run), results.alphas[run], xs.as_ref(), ys.as_ref()
+                    airfoil,
+                    results.gamma_slice(run),
+                    results.alphas[run],
+                    xs.as_ref(),
+                    ys.as_ref(),
                 )?;
 
                 return Ok(SimulationField::new(width, width, xs, ys, cps));

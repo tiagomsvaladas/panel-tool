@@ -1,7 +1,7 @@
+use crate::backend::simulation::simulation_field::SimulationField;
 use colorgrad::Gradient;
 use egui::Color32;
 use egui_plot::PlotPoint;
-use crate::backend::simulation::simulation_field::SimulationField;
 
 pub struct PlotCache {
     pub texture: egui::TextureHandle,
@@ -12,13 +12,8 @@ pub struct PlotCache {
     pub z_max: f64,
 }
 
-
 impl PlotCache {
-    pub fn new(
-        ctx: &egui::Context,
-        id: &str,
-        field: SimulationField,
-    ) -> Self {
+    pub fn new(ctx: &egui::Context, id: &str, field: SimulationField) -> Self {
         let nx = field.width();
         let ny = field.height();
         let zs = field.zs();
@@ -54,8 +49,6 @@ impl PlotCache {
 
         let mut pixels = vec![Color32::TRANSPARENT; field.len()];
 
-
-
         // Iterate through y values
         for iy in 0..ny {
             let y = if y_ascending { ny - 1 - iy } else { iy };
@@ -79,9 +72,7 @@ impl PlotCache {
 
         let image = egui::ColorImage::new([nx, ny], pixels);
 
-        let texture = ctx.load_texture(
-            id, image, egui::TextureOptions::LINEAR,
-        );
+        let texture = ctx.load_texture(id, image, egui::TextureOptions::LINEAR);
 
         // This is to position the texture
         let x_min = field.xs()[0];

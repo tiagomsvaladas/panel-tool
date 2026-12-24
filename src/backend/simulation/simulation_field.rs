@@ -1,20 +1,23 @@
 /// Flattened fields are X major (x varies sequentially)
 pub struct SimulationField {
-    width : usize,
-    height : usize,
-    xs : Box<[f64]>,
-    ys : Box<[f64]>,
-    zs : Box<[f64]>,
+    width: usize,
+    height: usize,
+    xs: Box<[f64]>,
+    ys: Box<[f64]>,
+    zs: Box<[f64]>,
 }
 
 impl SimulationField {
-    pub fn new<T>(width : usize, height : usize, xs : T, ys : T, zs : T) -> Self where T: Into<Box<[f64]>> {
+    pub fn new<T>(width: usize, height: usize, xs: T, ys: T, zs: T) -> Self
+    where
+        T: Into<Box<[f64]>>,
+    {
         Self {
             width,
             height,
-            xs : xs.into(),
-            ys : ys.into(),
-            zs : zs.into(),
+            xs: xs.into(),
+            ys: ys.into(),
+            zs: zs.into(),
         }
     }
 
@@ -25,10 +28,8 @@ impl SimulationField {
     pub fn height(&self) -> usize {
         self.height
     }
-
-    pub fn len(&self) -> usize {
-        self.xs.len()
-    }
+    
+    pub fn len(&self) -> usize {self.len()}
 
     pub fn xs(&self) -> &[f64] {
         &self.xs
