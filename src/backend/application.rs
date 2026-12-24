@@ -35,12 +35,11 @@ impl Application {
         let airfoil = self
             .airfoil_generator
             .generate_from_points(points.as_ref())?;
-        
+
         self.state.set_curr_airfoil(Some(airfoil));
-        
+
         Ok(())
     }
-
 
     /// Resets state.
     pub fn reset(&mut self) {
@@ -49,15 +48,12 @@ impl Application {
 
     /// Returns an option containing a mutable slice for the current airfoil.
     pub fn get_airfoil_points(&self) -> Option<&[Vector2]> {
-        self.state
-            .curr_airfoil()
-            .map(|airfoil| airfoil.points())
+        self.state.curr_airfoil().map(|airfoil| airfoil.points())
     }
 
     /// Returns an option containing the reference to the last simulation results.
     pub fn get_simulation_results(&self) -> Option<&SimulationResults> {
-        self.state
-            .simulation_results()
+        self.state.simulation_results()
     }
 
     /// Calculates a single simulation with a given angle of attack [rad], and stores the results

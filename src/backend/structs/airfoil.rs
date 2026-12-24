@@ -25,7 +25,7 @@ impl NormalizedAirfoil {
 
         let panels = Self::generate_panels(pts.as_ref());
 
-        Self { pts, panels, }
+        Self { pts, panels }
     }
 
     /// Auxiliary function to create the panel array with cached values for storing and reuse.

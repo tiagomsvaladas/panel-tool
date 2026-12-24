@@ -1,7 +1,7 @@
-use std::iter::{Map, Zip};
-use std::slice::Iter;
 use crate::backend::simulation::airfoil_simulation_properties::AirfoilSimulationProperties;
 use crate::backend::structs::vector2::Vector2;
+use std::iter::{Map, Zip};
+use std::slice::Iter;
 
 #[derive(Debug)]
 pub struct SimulationResults {

@@ -1,8 +1,8 @@
+use crate::backend::airfoil_generation::airfoil_generation_error::AirfoilGenerationError;
 use crate::backend::structs::airfoil::NormalizedAirfoil;
 use crate::backend::structs::vector2::Vector2;
 use std::f64::consts::PI;
 use std::hint::cold_path;
-use crate::backend::airfoil_generation::airfoil_generation_error::AirfoilGenerationError;
 
 #[derive(Default, Debug)]
 pub struct AirfoilGenerator;
@@ -130,7 +130,10 @@ impl AirfoilGenerator {
 
     /// Create an Airfoil, taking points passed and normalizing the airfoil and forcing
     /// its invariants.
-    pub fn generate_from_points(&self, pts: &[Vector2]) -> Result<NormalizedAirfoil, AirfoilGenerationError> {
+    pub fn generate_from_points(
+        &self,
+        pts: &[Vector2],
+    ) -> Result<NormalizedAirfoil, AirfoilGenerationError> {
         // Check minimum points (trailing edge will be repeated in the end so - 1)
         if pts.len() < NormalizedAirfoil::MIN_POINTS - 1 {
             cold_path();
@@ -171,8 +174,12 @@ impl AirfoilGenerator {
 
             // If the furthest points were removed, they were one of the repeated points
             // so just set them to last
-            if p1_idx == idx { p1_idx = 0; }
-            if p2_idx == idx { p2_idx = 0; }
+            if p1_idx == idx {
+                p1_idx = 0;
+            }
+            if p2_idx == idx {
+                p2_idx = 0;
+            }
         }
 
         // To distinguish p1 and p2 from the leading edge and trailing edge, the bluntness is checked
@@ -184,12 +191,17 @@ impl AirfoilGenerator {
         let (te_idx, le_idx) = if (cos1 - cos2).abs() > 1e-6 {
             // The point with the largest cosine is the trailing edge
             // As a larger (positive cosine) means the edges are making a small angle
-            if cos1 > cos2 { (p1_idx, p2_idx) } else { (p2_idx, p1_idx) }
+            if cos1 > cos2 {
+                (p1_idx, p2_idx)
+            } else {
+                (p2_idx, p1_idx)
+            }
         // If the angles are similar, just assume the point with largest x is the trailing edge
         } else if polygon[p1_idx].x >= polygon[p2_idx].x {
             (p1_idx, p2_idx)
-        } else { (p2_idx, p1_idx) };
-
+        } else {
+            (p2_idx, p1_idx)
+        };
 
         // Put the trailing edge at index 0, as wanted by the invariants
         let trailing_edge = polygon[te_idx];
@@ -212,10 +224,7 @@ impl AirfoilGenerator {
             let py1 = py0 * chord_dir.x - px0 * chord_dir.y;
 
             // Scale and write new point
-            *p = Vector2::new(
-                px1 * inv_chord,
-                py1 * inv_chord,
-            );
+            *p = Vector2::new(px1 * inv_chord, py1 * inv_chord);
         }
 
         // Push the copy of the trailing edge for the Kutta condition
@@ -234,7 +243,9 @@ impl AirfoilGenerator {
         }
 
         // The points are in CW order, reverse
-        if signed_area < 0.0 { polygon.reverse(); }
+        if signed_area < 0.0 {
+            polygon.reverse();
+        }
 
         // Finally, construct the normalized airfoil
         Ok(NormalizedAirfoil::new(polygon))
@@ -346,7 +357,7 @@ mod tests {
             ],
         );
 
-        fn single_test(input : &[Vector2], expected : &[Vector2]) {
+        fn single_test(input: &[Vector2], expected: &[Vector2]) {
             let service = AirfoilGenerator::default();
             let airfoil = service.generate_from_points(input).unwrap();
 

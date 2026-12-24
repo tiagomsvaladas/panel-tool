@@ -1,12 +1,12 @@
-use std::sync::mpsc::{Sender, Receiver, channel};
-use egui::{Align, Color32, FontId, TextFormat, TextStyle};
-use egui::text::LayoutJob;
-use egui_extras::{Column, TableBuilder};
 use crate::backend::application::Application;
 use crate::backend::structs::airfoil::NormalizedAirfoil;
 use crate::backend::structs::vector2::Vector2;
-use egui_plot::{PlotPoint, PlotPoints, Polygon};
 use crate::frontend::simulated_results_cache::SimulationResultsCache;
+use egui::text::LayoutJob;
+use egui::{Align, Color32, FontId, TextFormat, TextStyle};
+use egui_extras::{Column, TableBuilder};
+use egui_plot::{PlotPoint, PlotPoints, Polygon};
+use std::sync::mpsc::{Receiver, Sender, channel};
 
 #[derive(PartialEq)]
 enum SimulationMode {
@@ -157,36 +157,18 @@ impl eframe::App for EguiApplication {
         // Check if user opened a file for an airfoil
         if let Ok(bytes) = self.airfoil_file_rx.try_recv() {
             let res = self.app.airfoil_from_file(bytes.as_slice());
+
+            if res.is_ok() {
+                self.simulation_cache = None;
+            }
             self.catch_error(res);
         }
 
-        egui::CentralPanel::default().show(ui, |ui| {
-            // Divide the UI into the plot view and property view
-            ui.columns(2, |cols| {
-                // Airfoil plot
-                egui_plot::Plot::new("airfoil")
-                    .data_aspect(1.0) // axis equal
-                    .x_axis_label("x/c")
-                    .y_axis_label("y/c")
-                    .allow_drag(false)
-                    .show(&mut cols[0], |ui| {
-                        // Point slice
-                        if let Some(pts) = self.app.get_airfoil_points() {
-                            // PlotPoint slice
-                            let plot_pts = Self::points_to_plot_points(pts);
-
-                            // Airfoil polygon
-                            let polygon = Polygon::new("Airfoil", plot_pts)
-                                .width(0.0)
-                                .fill_color(Color32::from_rgb(100, 150, 230));
-
-                            // Draw
-                            ui.polygon(polygon);
-                        }
-                    });
-
-                let ui = &mut cols[1];
-
+        // Property view
+        egui::Panel::right("inspector")
+            .resizable(true)
+            .default_size(280.0)
+            .show(ui, |ui| {
                 // region Control panel for airfoil parameters
                 ui.heading("Airfoil parameters");
 
@@ -215,8 +197,7 @@ impl eframe::App for EguiApplication {
                         let tx = self.airfoil_file_tx.clone();
                         let ctx = cols[0].ctx().clone();
 
-                        let task = rfd::AsyncFileDialog::new()
-                            .pick_file();
+                        let task = rfd::AsyncFileDialog::new().pick_file();
 
                         execute(async move {
                             if let Some(file) = task.await {
@@ -241,6 +222,9 @@ impl eframe::App for EguiApplication {
                             .app
                             .airfoil_from_naca_code(self.naca_code, self.num_points);
 
+                        if res.is_ok() {
+                            self.simulation_cache = None;
+                        }
                         self.catch_error(res);
                     }
                 });
@@ -350,7 +334,7 @@ impl eframe::App for EguiApplication {
                         .column(Column::remainder())
                         .column(Column::remainder())
                         .column(Column::remainder())
-                        .header(10.0, |mut header| {
+                        .header(24.0, |mut header| {
                             header.col(|ui| {
                                 ui.label("α [deg]");
                             });
@@ -365,20 +349,51 @@ impl eframe::App for EguiApplication {
                             });
                         })
                         .body(|body| {
-                            body.rows(20.0, cache.rows.len(), |mut row| {
+                            body.rows(25.0, cache.rows.len(), |mut row| {
                                 let r = &cache.rows[row.index()];
-                                row.col(|ui| { ui.label(&r.alpha); });
-                                row.col(|ui| { ui.label(&r.cl); });
-                                row.col(|ui| { ui.label(&r.cm); });
-                                row.col(|ui| { ui.label(&r.cd); });
+                                row.col(|ui| {
+                                    ui.label(&r.alpha);
+                                });
+                                row.col(|ui| {
+                                    ui.label(&r.cl);
+                                });
+                                row.col(|ui| {
+                                    ui.label(&r.cm);
+                                });
+                                row.col(|ui| {
+                                    ui.label(&r.cd);
+                                });
                             });
                         });
                 }
                 // endregion
             });
 
-            self.error_dialog(ui);
+        // Airfoil plot
+        egui::CentralPanel::default().show(ui, |ui| {
+            egui_plot::Plot::new("airfoil")
+                .data_aspect(1.0) // axis equal
+                .x_axis_label("x/c")
+                .y_axis_label("y/c")
+                .allow_drag(false)
+                .show(ui, |ui| {
+                    // Point slice
+                    if let Some(pts) = self.app.get_airfoil_points() {
+                        // PlotPoint slice
+                        let plot_pts = Self::points_to_plot_points(pts);
+
+                        // Airfoil polygon
+                        let polygon = Polygon::new("Airfoil", plot_pts)
+                            .width(0.0)
+                            .fill_color(Color32::from_rgb(100, 150, 230));
+
+                        // Draw
+                        ui.polygon(polygon);
+                    }
+                });
         });
+
+        self.error_dialog(ui);
     }
 }
 

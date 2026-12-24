@@ -1,23 +1,23 @@
-use crate::backend::simulation::simulation_results::SimulationResults;
-use std::io::{BufRead, BufReader, Read, Write};
 use crate::backend::parsing::parsing_error::ParsingError;
+use crate::backend::simulation::simulation_results::SimulationResults;
 use crate::backend::structs::vector2::Vector2;
+use std::io::{BufRead, BufReader, Read, Write};
 
 #[derive(Debug)]
 pub struct ProgramParser {
-    point_open_char  : char,
-    point_close_char : char,
-    point_delimiter  : char,
-    coordinate_delimiter  : char,
+    point_open_char: char,
+    point_close_char: char,
+    point_delimiter: char,
+    coordinate_delimiter: char,
 }
 
 impl Default for ProgramParser {
     fn default() -> Self {
         Self {
-            point_open_char         : '[',
-            point_close_char        : ']',
-            point_delimiter         : ';',
-            coordinate_delimiter    : ',',
+            point_open_char: '[',
+            point_close_char: ']',
+            point_delimiter: ';',
+            coordinate_delimiter: ',',
         }
     }
 }
@@ -38,20 +38,25 @@ impl ProgramParser {
 
         let mut line = String::new();
         while reader.read_line(&mut line)? > 0 {
-            if line.trim().is_empty() { line.clear(); continue }
+            if line.trim().is_empty() {
+                line.clear();
+                continue;
+            }
 
             let mut parts = line.split_whitespace();
 
             // Assign X value
             let x = if let Some(part) = parts.next() {
-                part.parse::<f64>().map_err(|_| ParsingError::CoordinateParsingError(0))?
+                part.parse::<f64>()
+                    .map_err(|_| ParsingError::CoordinateParsingError(0))?
             } else {
                 return Err(ParsingError::CoordinateParsingError(0));
             };
 
             // Assign Y value
             let y = if let Some(part) = parts.next() {
-                part.parse::<f64>().map_err(|_| ParsingError::CoordinateParsingError(1))?
+                part.parse::<f64>()
+                    .map_err(|_| ParsingError::CoordinateParsingError(1))?
             } else {
                 return Err(ParsingError::CoordinateParsingError(1));
             };
@@ -107,8 +112,15 @@ impl ProgramParser {
             if j > 0 {
                 write!(writer, "{}", self.point_delimiter)?;
             }
-            write!(writer, "{}{:.4}{} {:.4}{}", self.point_open_char, point.x,
-                   self.coordinate_delimiter, point.y, self.point_close_char)?;
+            write!(
+                writer,
+                "{}{:.4}{} {:.4}{}",
+                self.point_open_char,
+                point.x,
+                self.coordinate_delimiter,
+                point.y,
+                self.point_close_char
+            )?;
         }
 
         writeln!(writer)?;
@@ -144,14 +156,12 @@ mod tests {
                 Vector2::new(0.0, 0.0),
                 Vector2::new(3.0, 5.0),
                 Vector2::new(0.5, 13.78),
-            ]
+            ],
         );
 
         single_test(
             "TEST\n\n0.1415926535897932384626433832795 0\n",
-            &[
-                Vector2::new(0.1415926535897932384626433832795, 0.0),
-            ]
+            &[Vector2::new(0.1415926535897932384626433832795, 0.0)],
         );
 
         single_test(
@@ -159,10 +169,10 @@ mod tests {
             &[
                 Vector2::new(0.1415926535897932384626433832795, 0.0),
                 Vector2::new(2.0, 4.0),
-            ]
+            ],
         );
 
-        fn single_test(input : &'static str, expected : &[Vector2]) {
+        fn single_test(input: &'static str, expected: &[Vector2]) {
             let service = ProgramParser::default();
             let output = service.read_points(input.as_bytes()).unwrap();
 
@@ -173,8 +183,6 @@ mod tests {
                 assert_eq!(p1.x, p2.x);
                 assert_eq!(p1.y, p2.y);
             }
-
         }
-
     }
 }

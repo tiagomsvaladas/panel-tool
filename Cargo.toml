@@ -3,7 +3,16 @@ name = "panel-tool"
 version = "0.1.0"
 edition = "2024"
 
+[profile.release]
+opt-level = 2
+
+[profile.dev.package."*"]
+opt-level = 2
+
 [profile.dev.package.faer]
+opt-level = 3
+
+[profile.release.package.faer]
 opt-level = 3
 
 [dependencies]
