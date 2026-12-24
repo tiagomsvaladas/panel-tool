@@ -28,8 +28,8 @@ impl SimulationField {
     pub fn height(&self) -> usize {
         self.height
     }
-    
-    pub fn len(&self) -> usize {self.len()}
+
+    pub fn len(&self) -> usize {self.xs.len()}
 
     pub fn xs(&self) -> &[f64] {
         &self.xs

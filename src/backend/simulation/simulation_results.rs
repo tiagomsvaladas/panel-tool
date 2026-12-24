@@ -1,35 +1,39 @@
-use crate::backend::simulation::airfoil_simulation_properties::AirfoilSimulationProperties;
+use crate::backend::simulation::airfoil_simulation_properties::AirfoilCoefficients;
 use crate::backend::structs::vector2::Vector2;
 use std::iter::{Map, Zip};
 use std::slice::Iter;
+use crate::backend::simulation::panel::Panel;
 
 #[derive(Debug)]
 pub struct SimulationResults {
     // Store Cl, Cd and Cm as functions of Alpha
-    pub alphas: Box<[f64]>,
-    pub props: Box<[AirfoilSimulationProperties]>,
+    alphas: Box<[f64]>,
+    props: Box<[AirfoilCoefficients]>,
 
     // Store all circulations as functions of Alpha
-    pub gammas: Box<[f64]>,
+    gammas: Box<[f64]>,
 
     // Store all collocation points used in the entire simulation
-    pub points: Box<[Vector2]>,
+    points: Box<[Vector2]>,
+    panels: Box<[Panel]>,
 }
 
 impl SimulationResults {
-    pub fn new(points: &[Vector2], num_runs: usize) -> Self {
+    pub fn new(points: &[Vector2], panels: &[Panel], num_runs: usize) -> Self {
         Self {
             alphas: vec![0.0; num_runs].into_boxed_slice(),
-            props: vec![AirfoilSimulationProperties::default(); num_runs].into_boxed_slice(),
+            props: vec![AirfoilCoefficients::default(); num_runs].into_boxed_slice(),
             gammas: vec![0.0; num_runs * points.len()].into_boxed_slice(),
             points: Box::from(points),
+            panels: Box::from(panels),
         }
     }
 
     pub fn from_single(
         points: &[Vector2],
+        panels: &[Panel],
         alpha: f64,
-        props: AirfoilSimulationProperties,
+        props: AirfoilCoefficients,
         gammas: Box<[f64]>,
     ) -> Self {
         Self {
@@ -37,6 +41,7 @@ impl SimulationResults {
             props: vec![props].into_boxed_slice(),
             gammas,
             points: Box::from(points),
+            panels: Box::from(panels),
         }
     }
 
@@ -48,21 +53,39 @@ impl SimulationResults {
         self.points.len()
     }
 
-    /// Get the gamma value for a specific node index with a specific run index.
-    pub fn gamma(&self, run: usize, node: usize) -> f64 {
-        self.gammas[run * self.num_runs() + node]
+    pub fn points(&self) -> &[Vector2] {
+        &self.points
     }
 
-    // Get the whole gamma slice for a run.
+    pub fn panels(&self) -> &[Panel] {
+        &self.panels
+    }
+
+
+    pub fn alpha(&self, run: usize) -> f64 {
+        self.alphas[run]
+    }
+
+    /// Get the gamma value for a specific node index with a specific run index.
+    pub fn gamma(&self, run: usize, node: usize) -> f64 {
+        self.gammas[run * self.num_points() + node]
+    }
+
+    pub fn cp(&self, run: usize, panel: usize) -> f64 {
+        self.props[run].cps[panel]
+    }
+
+    /// Get the whole gamma slice for a run.
     pub fn gamma_slice(&self, run: usize) -> &[f64] {
-        &self.gammas[run..run + self.num_points()]
+        let start = run * self.num_points();
+        &self.gammas[start..start + self.num_points()]
     }
 
     pub fn set(
         &mut self,
         run: usize,
         alpha: f64,
-        props: AirfoilSimulationProperties,
+        props: AirfoilCoefficients,
         gammas: &[f64],
     ) {
         self.alphas[run] = alpha;
@@ -79,10 +102,10 @@ impl SimulationResults {
 }
 
 impl<'a> IntoIterator for &'a SimulationResults {
-    type Item = (f64, &'a AirfoilSimulationProperties);
+    type Item = (f64, &'a AirfoilCoefficients);
     type IntoIter = Map<
-        Zip<Iter<'a, f64>, Iter<'a, AirfoilSimulationProperties>>,
-        fn((&'a f64, &'a AirfoilSimulationProperties)) -> (f64, &'a AirfoilSimulationProperties),
+        Zip<Iter<'a, f64>, Iter<'a, AirfoilCoefficients>>,
+        fn((&'a f64, &'a AirfoilCoefficients)) -> (f64, &'a AirfoilCoefficients),
     >;
 
     fn into_iter(self) -> Self::IntoIter {

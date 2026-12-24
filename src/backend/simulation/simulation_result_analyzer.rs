@@ -1,4 +1,4 @@
-use crate::backend::simulation::airfoil_simulation_properties::AirfoilSimulationProperties;
+use crate::backend::simulation::airfoil_simulation_properties::AirfoilCoefficients;
 use crate::backend::simulation::panel_method::panel_method_helpers::panel_eval;
 use crate::backend::structs::airfoil::NormalizedAirfoil;
 use crate::backend::structs::vector2::Vector2;
@@ -19,12 +19,12 @@ pub struct SimulationResultAnalyzer;
 
 impl SimulationResultAnalyzer {
     /// Calculate lift, pitching moment and drag coefficients for the executed run.
-    pub fn calculate_properties(
+    pub fn calculate_coefficients(
         &self,
         airfoil: &NormalizedAirfoil,
         gammas: &[f64],
         alpha: f64,
-    ) -> Result<AirfoilSimulationProperties, SimulationResultAnalyzerError> {
+    ) -> Result<AirfoilCoefficients, SimulationResultAnalyzerError> {
         let panels = airfoil.panels();
         if panels.len() + 1 != gammas.len() {
             return Err(SimulationResultAnalyzerError::MismatchedCirculationDimensions);
@@ -33,6 +33,9 @@ impl SimulationResultAnalyzer {
         let mut cx = 0.0;
         let mut cy = 0.0;
         let mut cm = 0.0;
+        
+        let mut cps : Vec<f64> = Vec::with_capacity(panels.len());
+        let cps_pts : *mut f64 = cps.as_mut_ptr();
 
         // Quarter chord point reference
         let x_ref = 0.25;
@@ -58,6 +61,14 @@ impl SimulationResultAnalyzer {
 
             // Corresponding torque
             cm += (mid.y - y_ref) * fx - (mid.x - x_ref) * fy;
+            
+            unsafe {
+                *cps_pts.add(i) = cp;
+            }
+        }
+        
+        unsafe {
+            cps.set_len(panels.len());
         }
 
         // Final step is divide by the chord length, but airfoil is normalized
@@ -66,7 +77,7 @@ impl SimulationResultAnalyzer {
         let cl = cy * alpha.cos() - cx * alpha.sin();
         let cd = cy * alpha.sin() + cx * alpha.cos();
 
-        Ok(AirfoilSimulationProperties::new(cl, cd, cm))
+        Ok(AirfoilCoefficients::new(cps.into_boxed_slice(), cl, cd, cm))
     }
 
     /// Function to calculate the pressure coefficient for the input X and Y values.
@@ -217,7 +228,7 @@ mod tests {
         ];
 
         let res = SimulationResultAnalyzer::default()
-            .calculate_properties(&airfoil, &PRE_CALC_X, 3.0_f64.to_radians())
+            .calculate_coefficients(&airfoil, &PRE_CALC_X, 3.0_f64.to_radians())
             .unwrap();
 
         // D'Alembert's paradox, drag should be vanishing for potential flow
@@ -249,7 +260,7 @@ mod tests {
                     if let Ok(airfoil) = generator_service.generate_from_naca(code, 200) {
                         let gammas = solver_service.solve(airfoil.panels(), alpha_rad);
                         let res = analyzer_service
-                            .calculate_properties(&airfoil, &gammas, alpha_rad)
+                            .calculate_coefficients(&airfoil, &gammas, alpha_rad)
                             .unwrap();
 
                         // D'Alembert's paradox, drag should be vanishing for potential flow

@@ -3,24 +3,8 @@ use crate::backend::simulation::simulation_results::SimulationResults;
 use crate::backend::structs::vector2::Vector2;
 use std::io::{BufRead, BufReader, Read, Write};
 
-#[derive(Debug)]
-pub struct ProgramParser {
-    point_open_char: char,
-    point_close_char: char,
-    point_delimiter: char,
-    coordinate_delimiter: char,
-}
-
-impl Default for ProgramParser {
-    fn default() -> Self {
-        Self {
-            point_open_char: '[',
-            point_close_char: ']',
-            point_delimiter: ';',
-            coordinate_delimiter: ',',
-        }
-    }
-}
+#[derive(Debug, Default)]
+pub struct ProgramParser;
 
 impl ProgramParser {
     /// Reads a buffer to a vector of points, in Selig or Lednicer format
@@ -87,10 +71,6 @@ impl ProgramParser {
         results: &SimulationResults,
     ) -> Result<(), ParsingError> {
         // Write matrix
-        writeln!(
-            writer,
-            "Alpha is always in degrees. Cm has quarter chord reference, positive pitching is nose-up."
-        )?;
         writeln!(writer, "alpha, Cl, Cd, Cm")?;
 
         for (alpha, prop) in results {
@@ -107,37 +87,39 @@ impl ProgramParser {
         writeln!(writer)?;
 
         // Collocation points
-        writeln!(writer, "Collocation points:")?;
-        for (j, point) in results.points.iter().enumerate() {
-            if j > 0 {
-                write!(writer, "{}", self.point_delimiter)?;
-            }
-            write!(
-                writer,
-                "{}{:.4}{} {:.4}{}",
-                self.point_open_char,
-                point.x,
-                self.coordinate_delimiter,
-                point.y,
-                self.point_close_char
-            )?;
-        }
+        let points = results.points();
+        for i in 0..results.num_runs() {
+            let alpha = results.alpha(i).to_degrees();
 
-        writeln!(writer)?;
-        writeln!(writer)?;
-
-        // Write circulations
-        writeln!(writer, "Circulations of each node as a function of alpha")?;
-        for (i, alpha) in results.alphas.iter().enumerate() {
-            write!(writer, "({:.3}): ", alpha.to_degrees())?;
-
-            for j in 0..results.num_points() {
-                if j > 0 {
-                    write!(writer, ", ")?;
-                }
-                write!(writer, "{:.3}", results.gamma(i, j))?;
-            }
             writeln!(writer)?;
+            writeln!(writer, "alpha: {:.3}", alpha)?;
+
+            // Nodes / Circulations
+            writeln!(writer, "node, x, y, gamma")?;
+            for (j, p) in points.iter().enumerate() {
+                writeln!(
+                    writer,
+                    "{:03}, {:.4}, {:.4}, {:.4}",
+                    j,
+                    p.x,
+                    p.y,
+                    results.gamma(i, j)
+                )?;
+            }
+
+            // Panels / Pressure coefficients
+            writeln!(writer)?;
+            writeln!(writer, "panel, xc, yc, cp")?;
+            for (j, panel) in results.panels().iter().enumerate() {
+                writeln!(
+                    writer,
+                    "{:03}, {:.4}, {:.4}, {:.4}",
+                    j,
+                    panel.midpoint().x,
+                    panel.midpoint().y,
+                    results.cp(i, j)
+                )?;
+            }
         }
 
         Ok(())

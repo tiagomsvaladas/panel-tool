@@ -69,10 +69,10 @@ impl Application {
             // This shouldn't return an error
             let properties =
                 self.simulation_analyzer
-                    .calculate_properties(airfoil, gammas.as_ref(), alpha)?;
+                    .calculate_coefficients(airfoil, gammas.as_ref(), alpha)?;
 
             let results =
-                SimulationResults::from_single(airfoil.points(), alpha, properties, gammas);
+                SimulationResults::from_single(airfoil.points(), airfoil.panels(), alpha, properties, gammas);
 
             // Store results
             self.state.set_simulation_results(Some(results));
@@ -92,7 +92,7 @@ impl Application {
         num_alphas: usize,
     ) -> anyhow::Result<()> {
         if let Some(airfoil) = self.state.curr_airfoil() {
-            let mut results = SimulationResults::new(airfoil.points(), num_alphas);
+            let mut results = SimulationResults::new(airfoil.points(), airfoil.panels(), num_alphas);
 
             // linspace
             let step = (alpha_max - alpha_min) / (num_alphas - 1) as f64;
@@ -102,7 +102,7 @@ impl Application {
                 let gammas = self.panel_method_solver.solve(airfoil.panels(), alpha);
 
                 // This shouldn't return an error
-                let properties = self.simulation_analyzer.calculate_properties(
+                let properties = self.simulation_analyzer.calculate_coefficients(
                     airfoil,
                     gammas.as_ref(),
                     alpha,
@@ -153,7 +153,7 @@ impl Application {
                 let cps = self.simulation_analyzer.calculate_pressure_coefficient(
                     airfoil,
                     results.gamma_slice(run),
-                    results.alphas[run],
+                    results.alpha(run),
                     xs.as_ref(),
                     ys.as_ref(),
                 )?;
