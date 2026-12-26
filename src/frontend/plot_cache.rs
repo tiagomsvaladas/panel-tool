@@ -20,13 +20,16 @@ impl PlotCache {
 
         // Gradient for color extraction through normalized z value
         let grad = colorgrad::preset::turbo();
+        
+        // Find the extrema
+        let mut z_min = f64::INFINITY;
+        let mut z_max = -f64::INFINITY;
 
-        // Percentile based Z extrema extraction
-        let mut finite_zs: Vec<f64> = zs.iter().copied().filter(|z| z.is_finite()).collect();
-        finite_zs.sort_by(|a, b| a.total_cmp(b));
+        for z in zs {
+            z_min = z.min(z_min);
+            z_max = z.max(z_max);
+        }
 
-        let z_min = finite_zs[(finite_zs.len() as f64 * 0.005) as usize];
-        let z_max = finite_zs[(finite_zs.len() as f64 * 0.995) as usize];
         let z_diff = (z_max - z_min).max(1e-12);
 
         let bar_height = 256;
